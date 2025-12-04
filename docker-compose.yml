@@ -1,0 +1,44 @@
+services:
+
+  market-data-service:
+    build: market-data-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DATASOURCE_URL=jdbc:postgresql://db:5432/${MDS_DBNAME}?user=${MDS_DBUSER}&password=${MDS_DBPASS}
+      - REDIS_HOST=redis
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  
+  db:
+    image: postgres:16
+    restart: always
+    user: postgres
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./docker/db:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_PASSWORD=${DB_POSTGRES_PASSWORD}
+      - DATABASES=${MDS_DBNAME},${MDS_DBUSER},${MDS_DBPASS}
+    healthcheck:
+      test: [ "CMD", "pg_isready" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 30s
+      retries: 5
+
+volumes:
+  dbdata:
+  redisdata:
