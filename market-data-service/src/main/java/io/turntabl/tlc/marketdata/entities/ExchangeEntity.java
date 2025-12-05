@@ -1,6 +1,7 @@
 package io.turntabl.tlc.marketdata.entities;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -11,9 +12,11 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -29,6 +32,9 @@ public class ExchangeEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Column(name = "code")
+    private String code;
 
     @Column(name = "name")
     private String name;
@@ -47,9 +53,12 @@ public class ExchangeEntity {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @OneToMany(mappedBy = "exchange", fetch = FetchType.EAGER)
+    private List<ExchangeProductEntity> products;
+
     @Override
     public int hashCode() {
-        return Objects.hash(id, name, url);
+        return Objects.hash(id, code, name, url);
     }
 
     @Override
@@ -65,6 +74,11 @@ public class ExchangeEntity {
             if (other.id != null)
                 return false;
         } else if (!id.equals(other.id))
+            return false;
+        if (code == null) {
+            if (other.code != null)
+                return false;
+        } else if (!code.equals(other.code))
             return false;
         if (name == null) {
             if (other.name != null)

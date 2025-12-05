@@ -27,6 +27,7 @@ public class ExchangeServiceImpl implements ExchangeService {
     public ExchangeEntity createExchange(CreateExchangeRequest dto) {
         ExchangeEntity exchange = new ExchangeEntity();
 
+        exchange.setCode(dto.code());
         exchange.setName(dto.name());
         exchange.setUrl(dto.url());
 
@@ -54,6 +55,7 @@ public class ExchangeServiceImpl implements ExchangeService {
 
         ExchangeEntity exchange = optionalExchange.get();
 
+        exchange.setCode(dto.code());
         exchange.setName(dto.name());
         exchange.setUrl(dto.url());
 
