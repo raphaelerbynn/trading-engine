@@ -1,0 +1,8 @@
+package io.turntabl.tlc.marketdata.dto;
+
+import jakarta.validation.constraints.NotBlank;
+
+public record UpdateExchangeRequest(
+        @NotBlank(message = "Exchange name is required") String name,
+        @NotBlank(message = "Exchange url is required") String url) {
+}
