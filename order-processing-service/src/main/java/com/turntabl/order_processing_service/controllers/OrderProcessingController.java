@@ -27,7 +27,7 @@ public class OrderProcessingController {
         UUID userId = UUID.randomUUID();
         UUID portfolioId = UUID.randomUUID();
 
-        ApiResponse<CreateOrderResponse> response = orderProcessingService.placeOrder(userId, portfolioId, createOrderRequest);
+        ApiResponse<CreateOrderResponse> response = orderProcessingService.placeOrder(portfolioId, createOrderRequest);
 
         return ResponseEntity.status(201).body(response);
     }
