@@ -10,6 +10,8 @@ import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -39,24 +41,31 @@ public class ExchangeProductEntity {
     private ExchangeEntity exchange;
 
     @Column(name = "ticker")
+    @JsonProperty("TICKER")
     private String ticker;
 
     @Column(name = "bid_price")
+    @JsonProperty("BID_PRICE")
     private BigDecimal bidPrice;
 
     @Column(name = "ask_price")
+    @JsonProperty("ASK_PRICE")
     private BigDecimal askPrice;
 
     @Column(name = "sell_limit")
+    @JsonProperty("SELL_LIMIT")
     private int sellLimit;
 
     @Column(name = "buy_limit")
+    @JsonProperty("BUY_LIMIT")
     private int buyLimit;
 
     @Column(name = "max_price_shift")
+    @JsonProperty("MAX_PRICE_SHIFT")
     private BigDecimal maxPriceShift;
 
     @Column(name = "last_traded_price")
+    @JsonProperty("LAST_TRADED_PRICE")
     private BigDecimal lastTradedPrice;
 
     @Column(name = "created_at")

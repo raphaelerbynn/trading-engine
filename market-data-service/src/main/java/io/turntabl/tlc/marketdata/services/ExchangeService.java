@@ -6,6 +6,7 @@ import java.util.UUID;
 import io.turntabl.tlc.marketdata.dto.CreateExchangeRequest;
 import io.turntabl.tlc.marketdata.dto.UpdateExchangeRequest;
 import io.turntabl.tlc.marketdata.entities.ExchangeEntity;
+import io.turntabl.tlc.marketdata.entities.ExchangeProductEntity;
 
 public interface ExchangeService {
 
@@ -18,4 +19,6 @@ public interface ExchangeService {
     ExchangeEntity updateExchangeById(UUID exchangeId, UpdateExchangeRequest dto);
 
     void deleteExchangeById(UUID exchangeId);
+
+    List<ExchangeProductEntity> getExchangeProductData();
 }
