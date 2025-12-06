@@ -17,10 +17,18 @@ public record ExchangeResponse(
         LocalDateTime deletedAt) {
 
     public static ExchangeResponse fromEntity(ExchangeEntity entity) {
-        List<ExchangeProductResponse> products = entity.getProducts()
-                .stream()
-                .map(ExchangeProductResponse::fromEntity)
-                .toList();
+        return fromEntity(entity, true);
+    }
+
+    public static ExchangeResponse fromEntity(ExchangeEntity entity, boolean includeProducts) {
+        List<ExchangeProductResponse> products = null;
+
+        if (includeProducts) {
+            products = entity.getProducts()
+                    .stream()
+                    .map(ExchangeProductResponse::fromEntity)
+                    .toList();
+        }
 
         return new ExchangeResponse(
                 entity.getId(),

@@ -1,6 +1,5 @@
 package io.turntabl.tlc.marketdata.services.impl;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,20 +12,16 @@ import org.springframework.web.server.ResponseStatusException;
 import io.turntabl.tlc.marketdata.dto.CreateExchangeRequest;
 import io.turntabl.tlc.marketdata.dto.UpdateExchangeRequest;
 import io.turntabl.tlc.marketdata.entities.ExchangeEntity;
-import io.turntabl.tlc.marketdata.entities.ExchangeProductEntity;
 import io.turntabl.tlc.marketdata.repositories.ExchangeRepository;
 import io.turntabl.tlc.marketdata.services.ExchangeService;
-import reactor.core.publisher.Flux;
 
 @Service
 public class ExchangeServiceImpl implements ExchangeService {
 
     private final ExchangeRepository exchangeRepository;
-    private final WebClient webClient;
 
     public ExchangeServiceImpl(ExchangeRepository exchangeRepository, WebClient.Builder webClientBuilder) {
         this.exchangeRepository = exchangeRepository;
-        this.webClient = webClientBuilder.build();
     }
 
     @Override
@@ -71,30 +66,5 @@ public class ExchangeServiceImpl implements ExchangeService {
     @Override
     public void deleteExchangeById(UUID exchangeId) {
         exchangeRepository.deleteById(exchangeId);
-    }
-
-    @Override
-    public List<ExchangeProductEntity> getExchangeProductData() {
-        List<ExchangeEntity> exchanges = exchangeRepository.findAll();
-
-        return getRemoteProductDataFromExchanges(exchanges);
-    }
-
-    private List<ExchangeProductEntity> getRemoteProductDataFromExchanges(List<ExchangeEntity> exchanges) {
-        return Flux.fromIterable(exchanges)
-                .flatMap(exchange -> {
-                    return webClient.get()
-                            .uri("%s/pd".formatted(exchange.getUrl()))
-                            .retrieve()
-                            .bodyToMono(ExchangeProductEntity[].class)
-                            .flatMapMany(Flux::fromArray)
-                            .map(data -> {
-                                data.setExchange(exchange);
-                                data.setUpdatedAt(LocalDateTime.now());
-                                return data;
-                            });
-                })
-                .collectList()
-                .block();
     }
 }

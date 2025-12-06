@@ -36,7 +36,7 @@ public class ExchangeProductEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "exchange_id")
     private ExchangeEntity exchange;
 

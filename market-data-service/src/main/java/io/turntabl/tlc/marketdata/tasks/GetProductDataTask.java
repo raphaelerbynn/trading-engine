@@ -6,19 +6,20 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import io.turntabl.tlc.marketdata.entities.ExchangeProductEntity;
-import io.turntabl.tlc.marketdata.services.ExchangeService;
+import io.turntabl.tlc.marketdata.services.ExchangeProductService;
 
 @Component
 public class GetProductDataTask {
 
-    private final ExchangeService exchangeService;
+    private final ExchangeProductService exchangeProductService;
 
-    public GetProductDataTask(ExchangeService exchangeService) {
-        this.exchangeService = exchangeService;
+    public GetProductDataTask(ExchangeProductService exchangeProductService) {
+        this.exchangeProductService = exchangeProductService;
     }
 
     @Scheduled(fixedDelayString = "${product-data.fixed-delay.ms}")
     public void fetchExchangeProductData() {
-        List<ExchangeProductEntity> result = exchangeService.getExchangeProductData();
+        List<ExchangeProductEntity> result = exchangeProductService.getExchangeProductData();
+        System.out.println(result);
     }
 }

@@ -9,6 +9,7 @@ import io.turntabl.tlc.marketdata.entities.ExchangeProductEntity;
 public record ExchangeProductResponse(
         UUID id,
         String ticker,
+        ExchangeResponse exchange,
         BigDecimal bidPrice,
         BigDecimal askPrice,
         int sellLimit,
@@ -20,9 +21,12 @@ public record ExchangeProductResponse(
         LocalDateTime deletedAt) {
 
     public static ExchangeProductResponse fromEntity(ExchangeProductEntity exchangeProduct) {
+        var exchange = ExchangeResponse.fromEntity(exchangeProduct.getExchange(), false);
+
         return new ExchangeProductResponse(
                 exchangeProduct.getId(),
                 exchangeProduct.getTicker(),
+                exchange,
                 exchangeProduct.getBidPrice(),
                 exchangeProduct.getAskPrice(),
                 exchangeProduct.getSellLimit(),
