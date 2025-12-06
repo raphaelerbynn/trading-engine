@@ -43,7 +43,9 @@ public class ExchangeProductServiceImpl implements ExchangeProductService {
     public List<ExchangeProductEntity> getExchangeProductData() {
         List<ExchangeEntity> exchanges = exchangeService.getExchanges();
 
-        return getRemoteProductDataFromExchanges(exchanges);
+        List<ExchangeProductEntity> exchangeProducts = getRemoteProductDataFromExchanges(exchanges);
+
+        return repository.saveAll(exchangeProducts);
     }
 
     private List<ExchangeProductEntity> getRemoteProductDataFromExchanges(List<ExchangeEntity> exchanges) {
@@ -55,6 +57,7 @@ public class ExchangeProductServiceImpl implements ExchangeProductService {
                             .bodyToMono(ExchangeProductEntity[].class)
                             .flatMapMany(Flux::fromArray)
                             .map(data -> {
+                                data.setExchangeId(exchange.getId());
                                 data.setExchange(exchange);
                                 data.setUpdatedAt(LocalDateTime.now());
                                 return data;

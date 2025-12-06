@@ -7,7 +7,7 @@ import java.util.UUID;
 import io.turntabl.tlc.marketdata.entities.ExchangeProductEntity;
 
 public record ExchangeProductResponse(
-        UUID id,
+        UUID exchangeId,
         String ticker,
         ExchangeResponse exchange,
         BigDecimal bidPrice,
@@ -24,7 +24,7 @@ public record ExchangeProductResponse(
         var exchange = ExchangeResponse.fromEntity(exchangeProduct.getExchange(), false);
 
         return new ExchangeProductResponse(
-                exchangeProduct.getId(),
+                exchangeProduct.getExchangeId(),
                 exchangeProduct.getTicker(),
                 exchange,
                 exchangeProduct.getBidPrice(),

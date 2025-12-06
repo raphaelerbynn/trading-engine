@@ -15,17 +15,18 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
 @Entity
 @Table(name = "exchange_products")
+@IdClass(ExchangeProductId.class)
 @SQLDelete(sql = "UPDATE exchanges SET deleted_at = CURRENT_TIMESTAMP WHERE id=?")
 @SQLRestriction("deleted_at IS NULL")
 @Getter
@@ -33,16 +34,18 @@ import lombok.Setter;
 public class ExchangeProductEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @Column(name = "exchange_id")
+    private UUID exchangeId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "exchange_id")
-    private ExchangeEntity exchange;
-
+    @Id
     @Column(name = "ticker")
     @JsonProperty("TICKER")
     private String ticker;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @MapsId("exchangeId")
+    @JoinColumn(name = "exchange_id")
+    private ExchangeEntity exchange;
 
     @Column(name = "bid_price")
     @JsonProperty("BID_PRICE")
@@ -81,7 +84,7 @@ public class ExchangeProductEntity {
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, exchange, ticker);
+        return Objects.hash(exchangeId, ticker);
     }
 
     @Override
@@ -93,15 +96,10 @@ public class ExchangeProductEntity {
         if (getClass() != obj.getClass())
             return false;
         ExchangeProductEntity other = (ExchangeProductEntity) obj;
-        if (id == null) {
-            if (other.id != null)
+        if (exchangeId == null) {
+            if (other.exchangeId != null)
                 return false;
-        } else if (!id.equals(other.id))
-            return false;
-        if (exchange == null) {
-            if (other.exchange != null)
-                return false;
-        } else if (!exchange.equals(other.exchange))
+        } else if (!exchangeId.equals(other.exchangeId))
             return false;
         if (ticker == null) {
             if (other.ticker != null)

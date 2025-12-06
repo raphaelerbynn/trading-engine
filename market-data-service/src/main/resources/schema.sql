@@ -12,7 +12,6 @@ CREATE TABLE IF NOT EXISTS exchanges (
 );
 
 CREATE TABLE IF NOT EXISTS exchange_products (
-    id UUID NOT NULL PRIMARY KEY,
     exchange_id UUID NOT NULL REFERENCES exchanges(id),
     ticker VARCHAR(10) NOT NULL,
     bid_price MONEY,
@@ -23,10 +22,8 @@ CREATE TABLE IF NOT EXISTS exchange_products (
     last_traded_price MONEY,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    deleted_at TIMESTAMP
+    deleted_at TIMESTAMP,
+    PRIMARY KEY (exchange_id, ticker)
 );
 
 CREATE INDEX IF NOT EXISTS exchanges_code_idx ON exchanges (code);
-
-CREATE INDEX IF NOT EXISTS exchange_products_ticker_idx ON exchange_products (ticker);
-CREATE INDEX IF NOT EXISTS exchange_products_exchange_id_ticker_idx ON exchange_products (exchange_id, ticker);
