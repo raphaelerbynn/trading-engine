@@ -12,7 +12,6 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Repository
@@ -33,8 +32,8 @@ public class OrderProcessingRepository {
         order.setSymbol(rs.getString("symbol"));
         order.setReservedFunds(rs.getBigDecimal("reserved_funds"));
         order.setReservedHoldings(rs.getBigDecimal("reserved_holdings"));
-        order.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
-        order.setUpdatedAt(rs.getTimestamp("updated_at").toLocalDateTime());
+        order.setCreatedAt(rs.getTimestamp("created_at").toInstant());
+        order.setUpdatedAt(rs.getTimestamp("updated_at").toInstant());
         return order;
     };
 
@@ -50,8 +49,8 @@ public class OrderProcessingRepository {
         split.setExchangeOrderId(rs.getString("exchange_order_id"));
         split.setCumulativeQuantity(rs.getBigDecimal("cumulative_quantity"));
         split.setCumulativePrice(rs.getBigDecimal("cumulative_price"));
-        split.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
-        split.setUpdatedAt(rs.getTimestamp("updated_at").toLocalDateTime());
+        split.setCreatedAt(rs.getTimestamp("created_at").toInstant());
+        split.setUpdatedAt(rs.getTimestamp("updated_at").toInstant());
         return split;
     };
 

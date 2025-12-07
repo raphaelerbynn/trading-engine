@@ -4,7 +4,7 @@ import com.turntabl.order_processing_service.enums.OrderType;
 import com.turntabl.order_processing_service.enums.Sides;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public record CreateOrderResponse(
@@ -17,5 +17,5 @@ public record CreateOrderResponse(
         BigDecimal quantity,
         BigDecimal price,
         String status,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {}
