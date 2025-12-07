@@ -4,7 +4,6 @@ CREATE TABLE IF NOT EXISTS order_management.orders (
     order_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     portfolio_id UUID NOT NULL,
 
-    exchange_product_id UUID NOT NULL,
     exchange_order_id VARCHAR(255),
 
     side VARCHAR(10) NOT NULL,
@@ -18,9 +17,9 @@ CREATE TABLE IF NOT EXISTS order_management.orders (
     updated_at TIMESTAMP DEFAULT NOW()
 );
 
-CREATE TABLE order_management.order_splits (
+CREATE TABLE IF NOT EXISTS order_management.order_splits (
     order_split_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    order_id UUID NOT NULL REFERENCES orders(order_id),
+    order_id UUID NOT NULL REFERENCES order_management.orders(order_id),
 
     exchange_id UUID,
     ratio NUMERIC(10,6) NOT NULL,

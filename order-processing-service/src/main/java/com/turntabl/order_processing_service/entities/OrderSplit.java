@@ -117,4 +117,22 @@ public class OrderSplit {
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    @Override
+    public String toString() {
+        return "OrderSplit{" +
+                "orderSplitId=" + orderSplitId +
+                ", orderId=" + orderId +
+                ", exchangeId=" + exchangeId +
+                ", ratio=" + ratio +
+                ", quantity=" + quantity +
+                ", price=" + price +
+                ", status='" + status + '\'' +
+                ", exchangeOrderId='" + exchangeOrderId + '\'' +
+                ", cumulativeQuantity=" + cumulativeQuantity +
+                ", cumulativePrice=" + cumulativePrice +
+                ", createdAt=" + createdAt +
+                ", updatedAt=" + updatedAt +
+                '}';
+    }
 }

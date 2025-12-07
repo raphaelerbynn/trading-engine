@@ -4,16 +4,21 @@ import com.turntabl.order_processing_service.entities.Order;
 import com.turntabl.order_processing_service.entities.OrderSplit;
 import com.turntabl.order_processing_service.enums.OrderType;
 import com.turntabl.order_processing_service.enums.Sides;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Repository
 public class OrderProcessingRepository {
+
+    Logger logger = LoggerFactory.getLogger(OrderProcessingRepository.class);
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -22,7 +27,6 @@ public class OrderProcessingRepository {
         Order order = new Order();
         order.setOrderId(UUID.fromString(rs.getString("order_id")));
         order.setPortfolioId(UUID.fromString(rs.getString("portfolio_id")));
-        order.setExchangeProductId(rs.getString("exchange_product_id"));
         order.setExchangeOrderId(rs.getString("exchange_order_id"));
         order.setSide(Sides.valueOf(rs.getString("side")));
         order.setType(OrderType.valueOf(rs.getString("type")));
@@ -38,7 +42,7 @@ public class OrderProcessingRepository {
         OrderSplit split = new OrderSplit();
         split.setOrderSplitId(UUID.fromString(rs.getString("order_split_id")));
         split.setOrderId(UUID.fromString(rs.getString("order_id")));
-        split.setExchangeId(UUID.fromString(rs.getString("exchange_id")));
+        split.setExchangeId(rs.getString("exchange_id") != null ? UUID.fromString(rs.getString("exchange_id")): null);
         split.setRatio(rs.getBigDecimal("ratio"));
         split.setQuantity(rs.getBigDecimal("quantity"));
         split.setPrice(rs.getBigDecimal("price"));
@@ -56,7 +60,7 @@ public class OrderProcessingRepository {
         String sql = """
             INSERT INTO order_management.orders (
                 portfolio_id,
-                exchange_product_id
+                exchange_order_id,
                 side,
                 type,
                 symbol,
@@ -65,15 +69,15 @@ public class OrderProcessingRepository {
             ) VALUES (
                 ?, ?, ?, ?, ?, ?, ?
             )
-            RETURNING order_id, portfolio_id, exchange_product_id, exchange_order_id, side, type, symbol, reserved_funds, reserved_holdings, created_at, updated_at
+            RETURNING order_id, portfolio_id, exchange_order_id, side, type, symbol, reserved_funds, reserved_holdings, created_at, updated_at
         """;
         return jdbcTemplate.queryForObject(
                 sql,
                 orderRowMapper,
                 order.getPortfolioId(),
-                order.getExchangeProductId(),
-                order.getSide(),
-                order.getType(),
+                order.getExchangeOrderId(),
+                order.getSide().toString(),
+                order.getType().toString(),
                 order.getSymbol(),
                 order.getReservedFunds(),
                 order.getReservedHoldings()
@@ -103,22 +107,22 @@ public class OrderProcessingRepository {
                 cumulative_quantity,
                 cumulative_price
             ) VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                ?, ?, ?, ?, ?, ?, ?, ?, ?
             )
             RETURNING order_split_id, order_id, exchange_id, ratio, quantity, price, status, exchange_order_id, cumulative_quantity, cumulative_price, created_at, updated_at
         """;
 
         if (split.getCumulativeQuantity() == null) {
-            split.setCumulativeQuantity(java.math.BigDecimal.ZERO);
+            split.setCumulativeQuantity(BigDecimal.ZERO);
         }
         if (split.getCumulativePrice() == null) {
-            split.setCumulativePrice(java.math.BigDecimal.ZERO);
+            split.setCumulativePrice(BigDecimal.ZERO);
         }
 
+        System.out.println("Executing SQL: " + split);
         return jdbcTemplate.queryForObject(
                 sql,
                 orderSplitRowMapper,
-                split.getOrderSplitId(),
                 split.getOrderId(),
                 split.getExchangeId(),
                 split.getRatio(),
@@ -127,9 +131,7 @@ public class OrderProcessingRepository {
                 split.getStatus(),
                 split.getExchangeOrderId(),
                 split.getCumulativeQuantity(),
-                split.getCumulativePrice(),
-                split.getCreatedAt(),
-                split.getUpdatedAt()
+                split.getCumulativePrice()
         );
     }
 }

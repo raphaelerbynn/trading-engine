@@ -14,7 +14,6 @@ public class Order {
     private UUID portfolioId;
 
     private String exchangeOrderId;
-    private String exchangeProductId;
     private Sides side;
     private OrderType type;
     private String symbol;
@@ -41,9 +40,7 @@ public class Order {
         this.symbol = symbol;
     }
 
-    public Order() {
-
-    }
+    public Order() { }
 
     public UUID getOrderId() {
         return orderId;
@@ -67,14 +64,6 @@ public class Order {
 
     public void setExchangeOrderId(String exchangeOrderId) {
         this.exchangeOrderId = exchangeOrderId;
-    }
-
-    public void setExchangeProductId(String exchangeProductId) {
-        this.exchangeProductId = exchangeProductId;
-    }
-
-    public String getExchangeProductId() {
-        return exchangeProductId;
     }
 
     public Sides getSide() {
@@ -155,6 +144,25 @@ public class Order {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    @Override
+    public String toString() {
+        return "Order{" +
+                "orderId=" + orderId +
+                ", portfolioId=" + portfolioId +
+                ", exchangeOrderId='" + exchangeOrderId + '\'' +
+                ", side=" + side +
+                ", type=" + type +
+                ", symbol='" + symbol + '\'' +
+                ", quantity=" + quantity +
+                ", price=" + price +
+                ", status='" + status + '\'' +
+                ", reservedFunds=" + reservedFunds +
+                ", reservedHoldings=" + reservedHoldings +
+                ", createdAt=" + createdAt +
+                ", updatedAt=" + updatedAt +
+                '}';
     }
 }
 

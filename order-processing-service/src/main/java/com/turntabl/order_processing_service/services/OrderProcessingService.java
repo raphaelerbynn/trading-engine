@@ -1,14 +1,15 @@
 package com.turntabl.order_processing_service.services;
 
-import com.turntabl.order_processing_service.dtos.ApiResponse;
-import com.turntabl.order_processing_service.dtos.CreateOrderRequest;
-import com.turntabl.order_processing_service.dtos.CreateOrderResponse;
+import com.turntabl.order_processing_service.clients.MallonExchangeClient;
+import com.turntabl.order_processing_service.dtos.*;
 import com.turntabl.order_processing_service.entities.Order;
 import com.turntabl.order_processing_service.entities.OrderSplit;
 import com.turntabl.order_processing_service.enums.OrderType;
 import com.turntabl.order_processing_service.enums.Sides;
 import com.turntabl.order_processing_service.exceptions.BadRequestException;
 import com.turntabl.order_processing_service.repositories.OrderProcessingRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,8 +20,13 @@ import java.util.UUID;
 @Service
 public class OrderProcessingService {
 
+    Logger logger = LoggerFactory.getLogger(OrderProcessingService.class);
+
     @Autowired
     OrderProcessingRepository orderProcessingRepository;
+
+    @Autowired
+    MallonExchangeClient exchangeClient;
 
     @Transactional
     public ApiResponse<CreateOrderResponse> placeOrder(UUID portfolioId, CreateOrderRequest createOrderRequest) {
@@ -51,6 +57,22 @@ public class OrderProcessingService {
         BigDecimal qty = createOrderRequest.quantity();
         BigDecimal price = createOrderRequest.price();
 
+        //market data validation and limit checks
+        MarketDataResponse md = exchangeClient.getMarketData(createOrderRequest.symbol());
+        if (md == null) {
+            throw new BadRequestException("Unable to fetch market data for symbol");
+        }
+        logger.info(md.toString());
+
+        //validate qty
+        if (side == Sides.BUY && qty.compareTo(md.BUY_LIMIT()) > 0) {
+            throw new BadRequestException("Quantity exceeds buy limit");
+        }
+        if (side == Sides.SELL && qty.compareTo(md.SELL_LIMIT()) > 0) {
+            throw new BadRequestException("Quantity exceeds sell limit");
+        }
+
+
         //price validation for limit and market orders
         if (type == OrderType.LIMIT) {
             if (price == null) {
@@ -59,7 +81,22 @@ public class OrderProcessingService {
             if (price.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BadRequestException("Price must be positive");
             }
-            // TODO: Add market price check against current market data from market data service
+
+            BigDecimal last = md.LAST_TRADED_PRICE();
+            BigDecimal shift = md.MAX_PRICE_SHIFT();
+
+            // last traded 0 means no trades yet so we allow any price <= shift
+            if (last.compareTo(BigDecimal.ZERO) == 0) {
+                if (price.compareTo(shift) > 0) {
+                    throw new BadRequestException("Price exceeds allowed max price shift");
+                }
+            } else {
+                // if last price is not 0, we check the difference from last traded price
+                BigDecimal diff = price.subtract(last).abs();
+                if (diff.compareTo(shift) > 0) {
+                    throw new BadRequestException("Price exceeds allowed max price shift away from last traded price");
+                }
+            }
         } else {
             price = null;
         }
@@ -67,7 +104,7 @@ public class OrderProcessingService {
 
         //user funds or holdings validation using user service
         //later we get funding from user service, now we are passing it manually
-        BigDecimal orderValue = (price == null) ? BigDecimal.ZERO : price.multiply(qty);
+        BigDecimal orderValue = (price == null) ? md.BID_PRICE().multiply(qty) : price.multiply(qty);
         if (side == Sides.BUY) {
             if (createOrderRequest.userBalance() == null) {
                 throw new BadRequestException("User balance not provided");
@@ -93,31 +130,43 @@ public class OrderProcessingService {
                 side == Sides.BUY ? orderValue : BigDecimal.ZERO   // reservedFunds
         );
 
-        // TODO: replace with real product from market data
-        order.setExchangeProductId(UUID.randomUUID().toString());
+        //send order to exchange
+        ExchangeOrderResponse exchangeResponse =
+                exchangeClient.sendOrderToExchange(
+                        order.getSymbol(),
+                        order.getSide(),
+                        order.getType(),
+                        qty,
+                        price
+                );
+        logger.info(exchangeResponse.toString());
+        order.setExchangeOrderId(exchangeResponse.exchangeOrderId());
 
         Order insertedOrder = orderProcessingRepository.insertNewOrder(order);
-
         OrderSplit split = new OrderSplit();
         split.setOrderId(insertedOrder.getOrderId());
         split.setExchangeId(null); //TODO: Update with real exchange id
         split.setRatio(BigDecimal.ONE);
         split.setQuantity(qty);
         split.setPrice(price);
-        split.setStatus("NEW");
-        split.setExchangeOrderId(null);
+        split.setCumulativePrice(exchangeResponse.cumulativePrice());
+        split.setCumulativeQuantity(exchangeResponse.cumulativeQuantity());
+        split.setStatus(exchangeResponse.status());
+        split.setExchangeOrderId(exchangeResponse.exchangeOrderId());
 
         orderProcessingRepository.insertSplit(split);
 
         CreateOrderResponse response = new CreateOrderResponse(
                 insertedOrder.getOrderId(),
+                insertedOrder.getPortfolioId(),
+                exchangeResponse.exchangeOrderId(),
                 order.getSymbol(),
                 order.getSide(),
                 order.getType(),
                 order.getQuantity(),
                 order.getPrice(),
-                order.getStatus(),
-                order.getCreatedAt()
+                exchangeResponse.status(),
+                insertedOrder.getCreatedAt()
         );
 
         return new ApiResponse<>("Order placed successfully", response);

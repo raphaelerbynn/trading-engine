@@ -9,6 +9,8 @@ import java.util.UUID;
 
 public record CreateOrderResponse(
         UUID orderId,
+        UUID portfolioId,
+        String exchangeOrderId,
         String symbol,
         Sides side,
         OrderType type,
