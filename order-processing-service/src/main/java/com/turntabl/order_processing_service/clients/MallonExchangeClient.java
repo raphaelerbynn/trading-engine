@@ -29,21 +29,6 @@ public class MallonExchangeClient {
                 .build();
     }
 
-    //fetch market data for a given symbol
-    public MarketDataResponse getMarketData(String symbol) {
-        try {
-            System.out.println("Fetching market data for symbol: " + symbol);
-            return client.get()
-                    .uri("/pd/{symbol}", symbol)
-                    .retrieve()
-                    .bodyToMono(MarketDataResponse.class)
-                    .block();
-        } catch (WebClientException e) {
-            System.out.println("Error fetching market data: " + e.getMessage());
-            throw new BadRequestException("Unable to fetch market data for symbol: " + symbol);
-        }
-    }
-
     //send order to exchange
     public ExchangeOrderResponse sendOrderToExchange(
             String symbol,
@@ -112,4 +97,21 @@ public class MallonExchangeClient {
             );
         }
     }
+
+    //fetch market data for a given symbol
+    public MarketDataResponse getMarketData(String symbol) {
+        try {
+            System.out.println("Fetching market data for symbol: " + symbol);
+            return client.get()
+                    .uri("/pd/{symbol}", symbol)
+                    .retrieve()
+                    .bodyToMono(MarketDataResponse.class)
+                    .block();
+        } catch (WebClientException e) {
+            System.out.println("Error fetching market data: " + e.getMessage());
+            throw new BadRequestException("Unable to fetch market data for symbol: " + symbol);
+        }
+    }
+
+
 }
