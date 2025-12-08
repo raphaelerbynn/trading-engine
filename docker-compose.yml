@@ -11,6 +11,20 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  order-processing-service:
+    build: order-processing-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DATASOURCE_URL=jdbc:postgresql://db:5432/${OPS_DBNAME}
+      - DATABASE_USERNAME=${OPS_DBUSER}
+      - DATABASE_PASSWORD=${OPS_DBPASS}
+      - REDIS_HOST=redis
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
   
   db:
     image: postgres:16
@@ -21,7 +35,7 @@ services:
       - ./docker/db:/docker-entrypoint-initdb.d
     environment:
       - POSTGRES_PASSWORD=${DB_POSTGRES_PASSWORD}
-      - DATABASES=${MDS_DBNAME},${MDS_DBUSER},${MDS_DBPASS}
+      - DATABASES=${MDS_DBNAME},${MDS_DBUSER},${MDS_DBPASS}:${OPS_DBNAME},${OPS_DBUSER},${OPS_DBPASS}
     healthcheck:
       test: [ "CMD", "pg_isready" ]
       interval: 10s
@@ -35,8 +49,8 @@ services:
       - redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 30s
+      interval: 10s
+      timeout: 5s
       retries: 5
 
 volumes:
