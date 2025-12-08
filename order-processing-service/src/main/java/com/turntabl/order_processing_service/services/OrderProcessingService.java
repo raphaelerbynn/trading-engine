@@ -3,26 +3,24 @@ package com.turntabl.order_processing_service.services;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.turntabl.order_processing_service.clients.MallonExchangeClient;
-import com.turntabl.order_processing_service.dtos.*;
-import com.turntabl.order_processing_service.entities.Order;
-import com.turntabl.order_processing_service.entities.OrderSplit;
-import com.turntabl.order_processing_service.enums.OrderType;
-import com.turntabl.order_processing_service.enums.Sides;
-import com.turntabl.order_processing_service.exceptions.BadRequestException;
-import com.turntabl.order_processing_service.repositories.OrderProcessingRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.util.UUID;
+import com.turntabl.order_processing_service.clients.MallonExchangeClient;
+import com.turntabl.order_processing_service.dtos.ApiResponse;
+import com.turntabl.order_processing_service.dtos.CreateOrderRequest;
+import com.turntabl.order_processing_service.dtos.CreateOrderResponse;
+import com.turntabl.order_processing_service.dtos.ExchangeOrderResponse;
+import com.turntabl.order_processing_service.dtos.MarketDataResponse;
+import com.turntabl.order_processing_service.entities.Order;
+import com.turntabl.order_processing_service.entities.OrderSplit;
+import com.turntabl.order_processing_service.enums.OrderType;
+import com.turntabl.order_processing_service.enums.Sides;
+import com.turntabl.order_processing_service.exceptions.BadRequestException;
+import com.turntabl.order_processing_service.repositories.OrderProcessingRepository;
 
 @Service
 public class OrderProcessingService {
@@ -64,37 +62,20 @@ public class OrderProcessingService {
         BigDecimal qty = createOrderRequest.quantity();
         BigDecimal price = createOrderRequest.price();
 
-        //market data validation and limit checks
+        // market data validation and limit checks
         MarketDataResponse md = exchangeClient.getMarketData(createOrderRequest.symbol());
         if (md == null) {
             throw new BadRequestException("Unable to fetch market data for symbol");
         }
         logger.info(md.toString());
 
-        //validate qty
+        // validate qty
         if (side == Sides.BUY && qty.compareTo(md.BUY_LIMIT()) > 0) {
             throw new BadRequestException("Quantity exceeds buy limit");
         }
         if (side == Sides.SELL && qty.compareTo(md.SELL_LIMIT()) > 0) {
             throw new BadRequestException("Quantity exceeds sell limit");
         }
-
-
-        //market data validation and limit checks
-        MarketDataResponse md = exchangeClient.getMarketData(createOrderRequest.symbol());
-        if (md == null) {
-            throw new BadRequestException("Unable to fetch market data for symbol");
-        }
-        logger.info(md.toString());
-
-        //validate qty
-        if (side == Sides.BUY && qty.compareTo(md.BUY_LIMIT()) > 0) {
-            throw new BadRequestException("Quantity exceeds buy limit");
-        }
-        if (side == Sides.SELL && qty.compareTo(md.SELL_LIMIT()) > 0) {
-            throw new BadRequestException("Quantity exceeds sell limit");
-        }
-
 
         // price validation for limit and market orders
         if (type == OrderType.LIMIT) {
@@ -124,9 +105,8 @@ public class OrderProcessingService {
             price = null;
         }
 
-
-        //user funds or holdings validation using user service
-        //later we get funding from user service, now we are passing it manually
+        // user funds or holdings validation using user service
+        // later we get funding from user service, now we are passing it manually
         BigDecimal orderValue = (price == null) ? md.BID_PRICE().multiply(qty) : price.multiply(qty);
         if (side == Sides.BUY) {
             if (createOrderRequest.userBalance() == null) {
@@ -153,15 +133,13 @@ public class OrderProcessingService {
                 side == Sides.BUY ? orderValue : BigDecimal.ZERO // reservedFunds
         );
 
-        //send order to exchange
-        ExchangeOrderResponse exchangeResponse =
-                exchangeClient.sendOrderToExchange(
-                        order.getSymbol(),
-                        order.getSide(),
-                        order.getType(),
-                        qty,
-                        price
-                );
+        // send order to exchange
+        ExchangeOrderResponse exchangeResponse = exchangeClient.sendOrderToExchange(
+                order.getSymbol(),
+                order.getSide(),
+                order.getType(),
+                qty,
+                price);
         logger.info(exchangeResponse.toString());
         order.setExchangeOrderId(exchangeResponse.exchangeOrderId());
 
@@ -189,8 +167,7 @@ public class OrderProcessingService {
                 order.getQuantity(),
                 order.getPrice(),
                 exchangeResponse.status(),
-                insertedOrder.getCreatedAt()
-        );
+                insertedOrder.getCreatedAt());
 
         return new ApiResponse<>("Order placed successfully", response);
     }
