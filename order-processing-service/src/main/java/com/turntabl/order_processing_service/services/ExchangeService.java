@@ -36,7 +36,7 @@ public class ExchangeService {
         ParameterizedTypeReference<ApiResponse<ExchangeResponse>> responseType = new ParameterizedTypeReference<ApiResponse<ExchangeResponse>>() {
         };
 
-        String url = internalEndpointUrl + "/" + exchangeId;
+        String url = internalEndpointUrl + "/exchanges/" + exchangeId;
         ResponseEntity<ApiResponse<ExchangeResponse>> responseEntity = restTemplate.exchange(url, HttpMethod.GET,
                 null,
                 responseType);
