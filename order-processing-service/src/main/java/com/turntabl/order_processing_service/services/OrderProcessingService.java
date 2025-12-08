@@ -1,5 +1,12 @@
 package com.turntabl.order_processing_service.services;
 
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.turntabl.order_processing_service.clients.MallonExchangeClient;
 import com.turntabl.order_processing_service.dtos.*;
 import com.turntabl.order_processing_service.entities.Order;
@@ -30,7 +37,7 @@ public class OrderProcessingService {
 
     @Transactional
     public ApiResponse<CreateOrderResponse> placeOrder(UUID portfolioId, CreateOrderRequest createOrderRequest) {
-        //basic fields validation
+        // basic fields validation
         if (createOrderRequest.symbol() == null || createOrderRequest.symbol().isBlank()) {
             throw new BadRequestException("Symbol required");
         }
@@ -47,12 +54,12 @@ public class OrderProcessingService {
         Sides side = createOrderRequest.side();
         OrderType type = createOrderRequest.type();
 
-//        if (side != Sides.BUY && side != Sides.SELL) {
-//            throw new BadRequestException("Invalid order side");
-//        }
-//        if (!type.equals("LIMIT") && !type.equals("MARKET")) {
-//            throw new BadRequestException("Invalid order type");
-//        }
+        // if (side != Sides.BUY && side != Sides.SELL) {
+        // throw new BadRequestException("Invalid order side");
+        // }
+        // if (!type.equals("LIMIT") && !type.equals("MARKET")) {
+        // throw new BadRequestException("Invalid order type");
+        // }
 
         BigDecimal qty = createOrderRequest.quantity();
         BigDecimal price = createOrderRequest.price();
@@ -73,7 +80,23 @@ public class OrderProcessingService {
         }
 
 
-        //price validation for limit and market orders
+        //market data validation and limit checks
+        MarketDataResponse md = exchangeClient.getMarketData(createOrderRequest.symbol());
+        if (md == null) {
+            throw new BadRequestException("Unable to fetch market data for symbol");
+        }
+        logger.info(md.toString());
+
+        //validate qty
+        if (side == Sides.BUY && qty.compareTo(md.BUY_LIMIT()) > 0) {
+            throw new BadRequestException("Quantity exceeds buy limit");
+        }
+        if (side == Sides.SELL && qty.compareTo(md.SELL_LIMIT()) > 0) {
+            throw new BadRequestException("Quantity exceeds sell limit");
+        }
+
+
+        // price validation for limit and market orders
         if (type == OrderType.LIMIT) {
             if (price == null) {
                 throw new BadRequestException("Price required for LIMIT orders");
@@ -118,7 +141,7 @@ public class OrderProcessingService {
             }
         }
 
-        //inserting orders to db if all passes
+        // inserting orders to db if all passes
         Order order = new Order(
                 portfolioId,
                 createOrderRequest.symbol(),
@@ -126,8 +149,8 @@ public class OrderProcessingService {
                 type,
                 qty,
                 price,
-                side == Sides.SELL ? qty : BigDecimal.ZERO,        // reservedHoldings
-                side == Sides.BUY ? orderValue : BigDecimal.ZERO   // reservedFunds
+                side == Sides.SELL ? qty : BigDecimal.ZERO, // reservedHoldings
+                side == Sides.BUY ? orderValue : BigDecimal.ZERO // reservedFunds
         );
 
         //send order to exchange
@@ -145,7 +168,7 @@ public class OrderProcessingService {
         Order insertedOrder = orderProcessingRepository.insertNewOrder(order);
         OrderSplit split = new OrderSplit();
         split.setOrderId(insertedOrder.getOrderId());
-        split.setExchangeId(null); //TODO: Update with real exchange id
+        split.setExchangeId(null); // TODO: Update with real exchange id
         split.setRatio(BigDecimal.ONE);
         split.setQuantity(qty);
         split.setPrice(price);
