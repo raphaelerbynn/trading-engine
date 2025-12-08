@@ -20,7 +20,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -271,7 +271,7 @@ public class OrderPlacingUnitTest {
         doAnswer(inv -> {
             Order order = inv.getArgument(0);
             order.setOrderId(UUID.randomUUID());
-            order.setCreatedAt(LocalDateTime.now());
+            order.setCreatedAt(Instant.now());
             order.setStatus("NEW");
             return order;
         }).when(orderRepo).insertNewOrder(any(Order.class));
@@ -282,7 +282,7 @@ public class OrderPlacingUnitTest {
         doAnswer(inv -> {
             OrderSplit s = inv.getArgument(0);
             s.setOrderSplitId(UUID.randomUUID());
-            s.setCreatedAt(LocalDateTime.now());
+            s.setCreatedAt(Instant.now());
             return s;
         }).when(orderRepo).insertSplit(any(OrderSplit.class));
 
@@ -333,7 +333,7 @@ public class OrderPlacingUnitTest {
         doAnswer(inv -> {
             Order order = inv.getArgument(0);
             order.setOrderId(UUID.randomUUID());
-            order.setCreatedAt(LocalDateTime.now());
+            order.setCreatedAt(Instant.now());
             order.setStatus("NEW");
             return order;
         }).when(orderRepo).insertNewOrder(any(Order.class));
@@ -342,7 +342,7 @@ public class OrderPlacingUnitTest {
         doAnswer(inv -> {
             OrderSplit s = inv.getArgument(0);
             s.setOrderSplitId(UUID.randomUUID());
-            s.setCreatedAt(LocalDateTime.now());
+            s.setCreatedAt(Instant.now());
             return s;
         }).when(orderRepo).insertSplit(any(OrderSplit.class));
 

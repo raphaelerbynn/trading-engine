@@ -11,8 +11,11 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientException;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 @Component
@@ -21,6 +24,7 @@ public class MallonExchangeClient {
     Logger logger = LoggerFactory.getLogger(MallonExchangeClient.class);
     private final WebClient client;
     private final Environment env;
+
 
     public MallonExchangeClient(Environment env) {
         this.env = env;
@@ -37,66 +41,128 @@ public class MallonExchangeClient {
             BigDecimal qty,
             BigDecimal price
     ) {
-        String status = "REJECTED";
-        String exchangeOrderId = null;
-        try {
-            ExchangeOrderRequest req = new ExchangeOrderRequest(
-                    symbol,
-                    side,
-                    type,
-                    qty,
-                    price
-            );
-
-            String apiKey = env.getProperty("MALLON_EXCHANGE_API_KEY");
-            System.out.println("Sending order to exchange with API Key: " + apiKey);
-
-            exchangeOrderId = client.post()
-                    .uri("/{key}/order", apiKey)
-                    .bodyValue(req)
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .map(id -> id.replace("\"", "")) //remove double quotes around the id
-                    .block();
-
-            if (exchangeOrderId != null) {
-                status = "OPEN";
-            }
-
-            //get the order details by the exchangeOrderId
-            ExchangeOrderDetailsResponse orderDetails = client.get()
-                    .uri("/{key}/order/{orderId}", apiKey, exchangeOrderId.trim())
-                    .retrieve()
-                    .bodyToMono(ExchangeOrderDetailsResponse.class)
-                    .block();
-
-            //buid status
-            System.out.println("Order Details from Exchange: " + orderDetails);
-            if (orderDetails.cumulativeQuantity().compareTo(BigDecimal.ZERO) == 0) {
-                status = "OPEN";
-            } else if (orderDetails.cumulativeQuantity().compareTo(orderDetails.quantity()) < 0) {
-                status = "PARTIALLY_FILLED";
-            } else {
-                status = "FILLED";
-            }
-
-            return new ExchangeOrderResponse(
-                    exchangeOrderId,
-                    orderDetails.cumulativeQuantity(),
-                    orderDetails.cumulativePrice(),
-                    status
-            );
-
-        } catch (WebClientException e) {
-            logger.error("Error sending order to exchange: {}", String.valueOf(e));
-            return new ExchangeOrderResponse(
-                    exchangeOrderId,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    status
-            );
+        String apiKey = "45566655";
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new BadRequestException("Missing Exchange API key");
         }
+
+        ExchangeOrderRequest req = new ExchangeOrderRequest(
+                symbol,
+                side,
+                type,
+                qty,
+                price
+        );
+
+        int maxRetries = 3;
+        long backoff = 500; //initial backoff in ms
+
+        String exchangeOrderId = null;
+        String status = "FAILED";
+
+        for (int attempt = 1; attempt <= maxRetries; attempt++) {
+
+            logger.info("Attempt {} - Sending order at {}. Payload={}", attempt, Instant.now(), req);
+
+            try {
+                exchangeOrderId = client.post()
+                        .uri("/{key}/order", apiKey)
+                        .bodyValue(req)
+                        .retrieve()
+                        .bodyToMono(String.class)
+                        .map(id -> id.replace("\"", ""))
+                        .block();
+                logger.info("Exchange returned orderId={} on attempt {}", exchangeOrderId, attempt);
+
+                //success so we wont retry
+                status = "OPEN";
+
+                //get order details to determine initial status
+                ExchangeOrderDetailsResponse details = client.get()
+                        .uri("/{key}/order/{orderId}", apiKey, exchangeOrderId)
+                        .retrieve()
+                        .bodyToMono(ExchangeOrderDetailsResponse.class)
+                        .block();
+
+                logger.info("Order details fetched: {}", details);
+
+                if (details.cumulativeQuantity().compareTo(BigDecimal.ZERO) == 0) {
+                    status = "OPEN";
+                } else if (details.cumulativeQuantity().compareTo(details.quantity()) < 0) {
+                    status = "PARTIALLY_FILLED";
+                } else {
+                    status = "FILLED";
+                }
+
+                return new ExchangeOrderResponse(
+                        exchangeOrderId,
+                        details.cumulativeQuantity(),
+                        details.cumulativePrice() == null ? BigDecimal.ZERO : details.cumulativePrice(),
+                        status
+                );
+
+            } catch (WebClientResponseException e) {
+                int code = e.getStatusCode().value();
+                logger.error("Exchange response error on attempt {}: code={}, body={}", attempt, code, e.getResponseBodyAsString());
+
+                //i aint retrying for 400 code
+                if (code == 400) {
+                    return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "REJECTED");
+                }
+
+                //429 rate limiting
+                if (code == 429) {
+                    logger.warn("Rate limited. Attempt {}. Waiting {} ms before retry", attempt, backoff);
+                    sleep(backoff);
+                    backoff *= 2;
+                    continue;
+                }
+
+                //anything in the 4xx range is a failure
+                if (code >= 401 && code < 500) {
+                    return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "FAILED");
+                }
+
+                //any server errors - 5xx, we retry
+                if (code >= 500) {
+                    if (attempt == maxRetries) {
+                        return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "FAILED");
+                    }
+                    logger.warn("Server error. Retrying in {} ms.", backoff);
+                    sleep(backoff);
+                    backoff *= 2;
+                }
+
+            } catch (WebClientRequestException e) {
+                //network error - retry
+                logger.error("Network error communicating with exchange: {}", e.getMessage());
+
+                boolean timeout = e.getMessage().toLowerCase().contains("timeout");
+
+                if (attempt == maxRetries) {
+                    return new ExchangeOrderResponse(
+                            exchangeOrderId,
+                            BigDecimal.ZERO,
+                            BigDecimal.ZERO,
+                            timeout ? "UNKNOWN" : "FAILED"
+                    );
+                }
+                logger.warn("Network issue, retry in {} ms.", backoff);
+                sleep(backoff);
+                backoff *= 2;
+            }
+        }
+
+        //if retry fails
+        return new ExchangeOrderResponse(exchangeOrderId, BigDecimal.ZERO, BigDecimal.ZERO, status);
     }
+
+    private void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {}
+    }
+
 
     //fetch market data for a given symbol
     public MarketDataResponse getMarketData(String symbol) {

@@ -1,7 +1,7 @@
 package com.turntabl.order_processing_service.entities;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public class OrderSplit {
@@ -19,8 +19,8 @@ public class OrderSplit {
     private BigDecimal cumulativeQuantity;
     private BigDecimal cumulativePrice;
 
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 
     public UUID getOrderSplitId() {
         return orderSplitId;
@@ -102,19 +102,19 @@ public class OrderSplit {
         this.cumulativePrice = cumulativePrice;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public Instant getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
     }
 

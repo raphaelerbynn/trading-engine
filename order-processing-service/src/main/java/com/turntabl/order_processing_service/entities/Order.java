@@ -4,8 +4,7 @@ import com.turntabl.order_processing_service.enums.OrderType;
 import com.turntabl.order_processing_service.enums.Sides;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public class Order {
@@ -26,8 +25,8 @@ public class Order {
     private BigDecimal reservedFunds;
     private BigDecimal reservedHoldings;
 
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 
     public Order(UUID portfolioId, String symbol, Sides side, OrderType type, BigDecimal quantity, BigDecimal price, BigDecimal reservedHoldings, BigDecimal reservedFunds) {
         this.reservedFunds = reservedFunds;
@@ -130,19 +129,19 @@ public class Order {
         return symbol;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public Instant getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
     }
 
