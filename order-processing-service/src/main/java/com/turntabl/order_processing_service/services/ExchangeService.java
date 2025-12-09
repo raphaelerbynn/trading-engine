@@ -1,7 +1,9 @@
 package com.turntabl.order_processing_service.services;
 
 import java.util.Collections;
+import java.util.List;
 
+import com.turntabl.order_processing_service.dtos.ExchangeUrlResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
@@ -45,6 +47,22 @@ public class ExchangeService {
             throw new EntityNotFoundException(responseEntity.getBody().message());
 
         return responseEntity.getBody().data();
+    }
+
+    public List<ExchangeUrlResponse> getAllExchangesLink() {
+        ParameterizedTypeReference<ApiResponse<List<ExchangeResponse>>> responseType = new ParameterizedTypeReference<ApiResponse<List<ExchangeResponse>>>() {
+        };
+
+        String url = internalEndpointUrl + "/exchanges";
+        ResponseEntity<ApiResponse<List<ExchangeResponse>>> responseEntity = restTemplate.exchange(url, HttpMethod.GET,
+                null,
+                responseType);
+        if (responseEntity.getStatusCode().is4xxClientError() || responseEntity.getStatusCode().is5xxServerError()
+                || responseEntity.getStatusCode().is3xxRedirection()) {
+            throw new EntityNotFoundException(responseEntity.getBody().message());
+        }
+
+        return responseEntity.getBody().data().stream().map(data -> new ExchangeUrlResponse(data.id(), data.url())).toList();
     }
 
     public Boolean modifyExchangeOrder(String exchangeUrl, String orderId, ModifyOrderRequest requestBody) {

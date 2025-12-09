@@ -33,3 +33,13 @@ CREATE TABLE IF NOT EXISTS order_management.order_splits (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS order_management.order_executions (
+    execution_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_split_id UUID NOT NULL REFERENCES order_management.order_splits(order_split_id),
+    exchange_order_id VARCHAR(100),
+    quantity NUMERIC(18,6) NOT NULL,
+    price NUMERIC(18,6) NOT NULL,
+    timestamp TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE(exchange_order_id, timestamp)
+);

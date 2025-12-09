@@ -23,16 +23,22 @@ public class MallonExchangeClient {
 
     Logger logger = LoggerFactory.getLogger(MallonExchangeClient.class);
     private final WebClient client;
-//    private final Environment env;
+    //private final Environment env;
 
     @Value("${exchange.private-key}")
     private String apiKey;
 
     public MallonExchangeClient() {
-//        this.env = env;
-        this.apiKey = System.getenv("EXCHANGE_API_KEY");
+        //this.env = env;
         this.client = WebClient.builder()
                 .baseUrl("https://exchange.matraining.com")
+                .build();
+    }
+
+    public MallonExchangeClient(String url, String apiKey) {
+        this.apiKey = apiKey;
+        this.client = WebClient.builder()
+                .baseUrl(url)
                 .build();
     }
 
@@ -101,7 +107,8 @@ public class MallonExchangeClient {
                         exchangeOrderId,
                         details.cumulativeQuantity(),
                         details.cumulativePrice() == null ? BigDecimal.ZERO : details.cumulativePrice(),
-                        status
+                        status,
+                        details.executions()
                 );
 
             } catch (WebClientResponseException e) {
@@ -110,7 +117,7 @@ public class MallonExchangeClient {
 
                 //i aint retrying for 400 code
                 if (code == 400) {
-                    return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "REJECTED");
+                    return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "REJECTED", null);
                 }
 
                 //429 rate limiting
@@ -123,13 +130,13 @@ public class MallonExchangeClient {
 
                 //anything in the 4xx range is a failure
                 if (code >= 401 && code < 500) {
-                    return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "FAILED");
+                    return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "FAILED", null);
                 }
 
                 //any server errors - 5xx, we retry
                 if (code >= 500) {
                     if (attempt == maxRetries) {
-                        return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "FAILED");
+                        return new ExchangeOrderResponse(null, BigDecimal.ZERO, BigDecimal.ZERO, "FAILED", null);
                     }
                     logger.warn("Server error. Retrying in {} ms.", backoff);
                     sleep(backoff);
@@ -147,7 +154,8 @@ public class MallonExchangeClient {
                             exchangeOrderId,
                             BigDecimal.ZERO,
                             BigDecimal.ZERO,
-                            timeout ? "UNKNOWN" : "FAILED"
+                            timeout ? "UNKNOWN" : "FAILED",
+                            null
                     );
                 }
                 logger.warn("Network issue, retry in {} ms.", backoff);
@@ -157,7 +165,7 @@ public class MallonExchangeClient {
         }
 
         //if retry fails
-        return new ExchangeOrderResponse(exchangeOrderId, BigDecimal.ZERO, BigDecimal.ZERO, status);
+        return new ExchangeOrderResponse(exchangeOrderId, BigDecimal.ZERO, BigDecimal.ZERO, status, null);
     }
 
     private void sleep(long ms) {
@@ -178,7 +186,8 @@ public class MallonExchangeClient {
                     .block();
         } catch (WebClientException e) {
             System.out.println("Error fetching market data: " + e.getMessage());
-            throw new BadRequestException("Unable to fetch market data for symbol: " + symbol);
+//            throw new BadRequestException("Unable to fetch market data for symbol: " + symbol);
+            return null;
         }
     }
 
