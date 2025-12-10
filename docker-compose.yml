@@ -1,7 +1,8 @@
 services:
-
   market-data-service:
     build: market-data-service
+    ports:
+      - '8080:8080'
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - DATASOURCE_URL=jdbc:postgresql://db:5432/${MDS_DBNAME}?user=${MDS_DBUSER}&password=${MDS_DBPASS}
@@ -15,19 +16,22 @@ services:
 
   order-processing-service:
     build: order-processing-service
+    ports:
+      - '8081:8080'
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - DATASOURCE_URL=jdbc:postgresql://db:5432/${OPS_DBNAME}
       - DATABASE_USERNAME=${OPS_DBUSER}
       - DATABASE_PASSWORD=${OPS_DBPASS}
       - REDIS_HOST=redis
-      - REDIS_PORT=6379
+      - EXCHANGE_PRIVATE_KEY=${EXCHANGE_PRIVATE_KEY}
+      - MARKETS_ENDPOINT=${MARKETS_ENDPOINT}
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
-  
+
   db:
     image: postgres:16
     restart: always
@@ -39,18 +43,18 @@ services:
       - POSTGRES_PASSWORD=${DB_POSTGRES_PASSWORD}
       - DATABASES=${MDS_DBNAME},${MDS_DBUSER},${MDS_DBPASS}:${OPS_DBNAME},${OPS_DBUSER},${OPS_DBPASS}
     healthcheck:
-      test: [ "CMD", "pg_isready" ]
+      test: ['CMD', 'pg_isready']
       interval: 10s
       timeout: 5s
       retries: 5
-  
+
   redis:
     image: redis:8
     restart: unless-stopped
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
       timeout: 5s
       retries: 5
