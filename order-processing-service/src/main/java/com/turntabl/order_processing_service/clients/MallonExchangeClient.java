@@ -16,6 +16,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -190,6 +191,22 @@ public class MallonExchangeClient {
             return null;
         }
     }
+
+    //fetch order book for a given product + side ("buy" or "sell")
+    public List<OrderBookEntry> getOrderBook(String symbol, Sides side) {
+        try {
+            return client.get()
+                    .uri("/orderbook/{symbol}/{side}", symbol, side.toString().toLowerCase())
+                    .retrieve()
+                    .bodyToFlux(OrderBookEntry.class)
+                    .collectList()
+                    .block();
+        } catch (WebClientException e) {
+            logger.warn("Error fetching order book for {} {}: {}", symbol, side, e.getMessage());
+            return List.of();
+        }
+    }
+
 
 
 }

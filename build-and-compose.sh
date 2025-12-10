@@ -16,7 +16,7 @@ for dir in *service*/; do
   if [ -d "$dir" ]; then
     echo "Entering $dir"
     cd "$dir" || exit
-    ./gradlew build -x test
+    ./gradlew build
     cd ..
   fi
 done

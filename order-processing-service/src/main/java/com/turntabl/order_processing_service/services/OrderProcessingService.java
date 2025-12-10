@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.turntabl.order_processing_service.dtos.*;
 import com.turntabl.order_processing_service.exceptions.ExternalServiceException;
@@ -35,6 +36,13 @@ public class OrderProcessingService {
 
     @Autowired
     ExchangeService exchangeService;
+
+    private record ExchangeRank(
+            String id,
+            MarketDataResponse md,
+            BigDecimal liquidity,
+            BigDecimal score
+    ) {}
 
     @Transactional
     public ApiResponse<CreateOrderResponse> placeOrder(UUID portfolioId, CreateOrderRequest createOrderRequest) {
@@ -78,42 +86,33 @@ public class OrderProcessingService {
                         ));
 
         Map<String, MarketDataResponse> mdMap = new LinkedHashMap<>();
+        //get liquidity from all exchanges
+        Map<String, BigDecimal> liquidityMap = new HashMap<>();
 
         //fetch market data from all exchanges
         exchangeClients.forEach((id, client) -> {
-                MarketDataResponse data = client.getMarketData(createOrderRequest.symbol());
-                if (data != null) {
-                    mdMap.put(id, data);
-                }
+            MarketDataResponse md = client.getMarketData(createOrderRequest.symbol());
+            if (md != null) {
+                mdMap.put(id, md);
+            }
+
+            List<OrderBookEntry> book = client.getOrderBook(createOrderRequest.symbol(), side);
+            liquidityMap.put(id, computeLiquidity(book, side));
         });
-
-        List<Map.Entry<String, MarketDataResponse>> sortedMdByBestPrice =
-                mdMap.entrySet().stream()
-                        .filter(entry -> {
-                            MarketDataResponse md = entry.getValue();
-                            if (side == Sides.BUY) {
-                                return md.ASK_PRICE().compareTo(BigDecimal.ZERO) > 0;
-                            }
-                            return md.BID_PRICE().compareTo(BigDecimal.ZERO) > 0;
-                        })
-                        .sorted((e1, e2) -> {
-                            MarketDataResponse md1 = e1.getValue();
-                            MarketDataResponse md2 = e2.getValue();
-
-                            if (side == Sides.BUY) {
-                                return md1.ASK_PRICE().compareTo(md2.ASK_PRICE());
-                            }
-                            return md2.BID_PRICE().compareTo(md1.BID_PRICE());
-                        })
-                        .toList();
 
 
         if (mdMap.isEmpty()) {
             throw new BadRequestException("Unable to fetch market data for symbol");
         }
 
+        List<ExchangeRank> ranked = rankExchanges(mdMap, liquidityMap, side);
+
+        if (ranked.isEmpty()) {
+            throw new BadRequestException("No tradable liquidity found");
+        }
+
         //choose the best market data based on BUY or SELL
-        MarketDataResponse md = sortedMdByBestPrice.getFirst().getValue();
+        MarketDataResponse md = ranked.getFirst().md;
 
         logger.info("Best market price used for the order - {}", md);
 
@@ -126,13 +125,14 @@ public class OrderProcessingService {
                 throw new BadRequestException("Price must be positive");
             }
         } else {
-            price = null;
+            price = (side == Sides.BUY) ? md.ASK_PRICE() : md.BID_PRICE();
         }
 
 
         // user funds or holdings validation using user service
         // TODO: later we get funding from user service, now we are passing it manually
-        BigDecimal orderValue = (price == null) ? md.BID_PRICE().multiply(qty) : price.multiply(qty);
+        BigDecimal orderValue = price.multiply(qty);
+        logger.info("Order value calculated: {}, quantity: {}, price: {}", orderValue, qty, price);
         if (side == Sides.BUY) {
             if (createOrderRequest.userBalance() == null) {
                 throw new BadRequestException("User balance not provided");
@@ -159,11 +159,11 @@ public class OrderProcessingService {
         );
         Order insertedOrder = orderProcessingRepository.insertNewOrder(order);
 
-        //splitting of order across exchanges
+        //splitting of order across exchanges by score
         List<OrderSplit> splits = buildSplits(
+                ranked,
                 side,
                 price,
-                sortedMdByBestPrice,
                 qty
         );
 
@@ -220,6 +220,55 @@ public class OrderProcessingService {
         return new ApiResponse<>("Order placed successfully", response);
     }
 
+    private List<ExchangeRank> rankExchanges(
+            Map<String, MarketDataResponse> mdMap,
+            Map<String, BigDecimal> liqMap,
+            Sides side
+    ) {
+        //get price range
+        List<BigDecimal> prices = mdMap.values().stream()
+                .map(md -> (side == Sides.BUY) ? md.ASK_PRICE() : md.BID_PRICE())
+                .filter(p -> p.compareTo(BigDecimal.ZERO) > 0)
+                .toList();
+
+        if (prices.isEmpty()) {
+            return List.of();
+        }
+
+        logger.info("Liquidity Map: {}", liqMap);
+
+        List<ExchangeRank> ranks = new ArrayList<>();
+
+        for (String id : mdMap.keySet()) {
+            MarketDataResponse md = mdMap.get(id);
+            BigDecimal liq = liqMap.getOrDefault(id, BigDecimal.ZERO);
+
+            ranks.add(new ExchangeRank(id, md, liq, liq));
+        }
+
+        ranks.sort((a, b) -> b.score.compareTo(a.score));
+        return ranks;
+    }
+
+
+    private BigDecimal computeLiquidity(List<OrderBookEntry> book, Sides side) {
+        logger.info("Computing liquidity for side {}: {}", side, book);
+        if (book == null || book.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+
+        Stream<OrderBookEntry> bookEntryStream = book.stream();
+        if (side == Sides.BUY)
+            bookEntryStream = bookEntryStream.sorted(Comparator.comparing(OrderBookEntry::price)); //cheapest sellers
+        else
+            bookEntryStream = bookEntryStream.sorted(Comparator.comparing(OrderBookEntry::price).reversed()); //highest buyers
+
+        return bookEntryStream
+                .limit(6)
+                .map(OrderBookEntry::quantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     //check for parentStatus
     private String determineParentStatus(List<String> splitStatuses) {
         boolean allFilled = splitStatuses.stream().allMatch(status -> status.equals("FILLED"));
@@ -243,47 +292,64 @@ public class OrderProcessingService {
 
     //splitting of the orders across exchanges
     private List<OrderSplit> buildSplits(
+            List<ExchangeRank> ranked,
             Sides side,
             BigDecimal price,
-            List<Map.Entry<String, MarketDataResponse>> marketDataList,
             BigDecimal totalQuantity
     ) {
         List<OrderSplit> splits = new ArrayList<>();
-        BigDecimal remainingQty = totalQuantity;
+        BigDecimal totalScore = ranked.stream()
+                .map(r -> r.score)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal allocatedQuantity = BigDecimal.ZERO;
 
-        for (Map.Entry<String, MarketDataResponse> entry : marketDataList) {
+        logger.info("Score breakdown per exchange: {}", ranked);
 
-            MarketDataResponse md = entry.getValue();
-            String exchangeId = entry.getKey();
+        BigDecimal combinedLimit = ranked.stream()
+                .map(r -> (side == Sides.BUY ? r.md.BUY_LIMIT() : r.md.SELL_LIMIT()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            logger.info(md.toString());
-
-            if (remainingQty.compareTo(BigDecimal.ZERO) <= 0) {
-                break;
-            }
-
-            // validate qty
-            BigDecimal limit = side == Sides.BUY ? md.BUY_LIMIT() : md.SELL_LIMIT();
-            BigDecimal allocatedQty = remainingQty.min(limit);
-
-            if (allocatedQty.compareTo(BigDecimal.ZERO) <= 0) {
-                continue;
-            }
-
-            OrderSplit split = new OrderSplit();
-            split.setExchangeId(UUID.fromString(exchangeId));
-            split.setRatio(allocatedQty.divide(totalQuantity, 2, RoundingMode.HALF_UP));
-            split.setQuantity(allocatedQty);
-            split.setPrice(price);
-            split.setStatus("NEW");
-
-            splits.add(split);
-
-            remainingQty = remainingQty.subtract(allocatedQty);
+        if (combinedLimit.compareTo(totalQuantity) < 0) {
+            throw new BadRequestException("Quantity exceeds all exchange limits");
         }
 
-        if (remainingQty.compareTo(BigDecimal.ZERO) > 0) {
-            throw new BadRequestException("Quantity exceeds all exchange limits");
+        logger.info("Total score: {}, Total quantity: {}", totalScore, totalQuantity);
+
+
+        for (ExchangeRank rank : ranked) {
+
+            BigDecimal splitPart;
+            //check if total is 0, split equally
+            if (totalScore.compareTo(BigDecimal.ZERO) == 0) {
+                splitPart = totalQuantity.divide(BigDecimal.valueOf(ranked.size()), 6, RoundingMode.HALF_UP);
+            } else {
+                splitPart = totalQuantity.multiply(rank.score).divide(totalScore, 6, RoundingMode.HALF_UP);
+            }
+            splitPart = splitPart.setScale(0, RoundingMode.HALF_UP);
+
+            BigDecimal limit = (side == Sides.BUY) ? rank.md.BUY_LIMIT() : rank.md.SELL_LIMIT();
+
+            splitPart = splitPart.min(limit);
+
+            if (splitPart.compareTo(BigDecimal.ZERO) > 0) {
+                OrderSplit s = new OrderSplit();
+                s.setExchangeId(UUID.fromString(rank.id));
+                s.setPrice(price);
+                s.setQuantity(splitPart);
+                s.setRatio(splitPart.divide(totalQuantity, 2, RoundingMode.HALF_UP));
+                s.setStatus("NEW");
+
+                splits.add(s);
+                allocatedQuantity = allocatedQuantity.add(splitPart);
+            }
+        }
+
+        //fix rounding leftovers
+        BigDecimal remainder = totalQuantity.subtract(allocatedQuantity);
+        if (remainder.compareTo(BigDecimal.ZERO) > 0 && !splits.isEmpty()) {
+            splits.getFirst().setQuantity(
+                    splits.getFirst().getQuantity().add(remainder)
+            );
         }
 
         logger.info("Order splits created: {}", splits);
