@@ -1,0 +1,100 @@
+
+2025-11-26T08:29:49.470Z  INFO 7796 --- [user-service] [main] org.example.App                          : Starting App using Java 21.0.9 with PID 7796 (/home/oni/Documents/personal/chat-group-4/user-service/app/build/classes/java/main started by oni in /home/oni/Documents/personal/chat-group-4/user-service/app)
+2025-11-26T08:29:49.472Z  INFO 7796 --- [user-service] [main] org.example.App                          : No active profile set, falling back to 1 default profile: "default"
+2025-11-26T08:29:50.262Z  INFO 7796 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JDBC repositories in DEFAULT mode.
+2025-11-26T08:29:50.293Z  INFO 7796 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 25 ms. Found 0 JDBC repository interfaces.
+2025-11-26T08:29:50.695Z  INFO 7796 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2025-11-26T08:29:50.720Z  INFO 7796 --- [user-service] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2025-11-26T08:29:50.721Z  INFO 7796 --- [user-service] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.48]
+2025-11-26T08:29:50.765Z  INFO 7796 --- [user-service] [main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2025-11-26T08:29:50.766Z  INFO 7796 --- [user-service] [main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1256 ms
+2025-11-26T08:29:50.874Z  INFO 7796 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2025-11-26T08:29:51.028Z  INFO 7796 --- [user-service] [main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@5482bcac
+2025-11-26T08:29:51.030Z  INFO 7796 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2025-11-26T08:29:51.855Z  INFO 7796 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2025-11-26T08:29:51.865Z  INFO 7796 --- [user-service] [main] org.example.App                          : Started App in 2.913 seconds (process running for 3.191)
+2025-11-26T08:29:51.869Z  WARN 7796 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2025-11-26T08:29:51.869Z  WARN 7796 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2025-11-26T08:30:16.803Z  INFO 7796 --- [user-service] [http-nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-11-26T08:30:16.804Z  INFO 7796 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2025-11-26T08:30:16.805Z  INFO 7796 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2025-11-26T08:30:31.568Z ERROR 7796 --- [user-service] [http-nio-8080-exec-2] o.e.exceptions.GlobalExceptionHandler    : PreparedStatementCallback; SQL [SELECT id, name, email, role FROM users
+WHERE name LIKE '%?%'
+OR email LIKE '%?%'
+]; The column index is out of range: 1, number of columns: 0.
+2025-11-26T08:31:56.715Z  INFO 7796 --- [user-service] [SpringApplicationShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2025-11-26T08:31:56.719Z  INFO 7796 --- [user-service] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2025-11-26T08:31:56.726Z  INFO 7796 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2025-11-26T08:31:56.731Z  INFO 7796 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2025-11-26T08:36:21.861Z  INFO 8207 --- [user-service] [main] org.example.App                          : Starting App using Java 21.0.9 with PID 8207 (/home/oni/Documents/personal/chat-group-4/user-service/app/build/classes/java/main started by oni in /home/oni/Documents/personal/chat-group-4/user-service/app)
+2025-11-26T08:36:21.863Z  INFO 8207 --- [user-service] [main] org.example.App                          : No active profile set, falling back to 1 default profile: "default"
+2025-11-26T08:36:22.651Z  INFO 8207 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JDBC repositories in DEFAULT mode.
+2025-11-26T08:36:22.673Z  INFO 8207 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 16 ms. Found 0 JDBC repository interfaces.
+2025-11-26T08:36:23.079Z  INFO 8207 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2025-11-26T08:36:23.092Z  INFO 8207 --- [user-service] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2025-11-26T08:36:23.093Z  INFO 8207 --- [user-service] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.48]
+2025-11-26T08:36:23.132Z  INFO 8207 --- [user-service] [main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2025-11-26T08:36:23.134Z  INFO 8207 --- [user-service] [main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1231 ms
+2025-11-26T08:36:23.254Z  INFO 8207 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2025-11-26T08:36:23.402Z  INFO 8207 --- [user-service] [main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@2a2dc0a
+2025-11-26T08:36:23.403Z  INFO 8207 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2025-11-26T08:36:24.211Z  INFO 8207 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2025-11-26T08:36:24.221Z  INFO 8207 --- [user-service] [main] org.example.App                          : Started App in 2.841 seconds (process running for 3.105)
+2025-11-26T08:36:24.224Z  WARN 8207 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2025-11-26T08:36:24.225Z  WARN 8207 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2025-11-26T08:36:26.517Z  INFO 8207 --- [user-service] [http-nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-11-26T08:36:26.518Z  INFO 8207 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2025-11-26T08:36:26.520Z  INFO 8207 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2025-11-26T08:38:42.064Z ERROR 8207 --- [user-service] [http-nio-8080-exec-5] o.e.exceptions.GlobalExceptionHandler    : User already exists
+2025-11-26T08:39:10.869Z ERROR 8207 --- [user-service] [http-nio-8080-exec-7] o.e.exceptions.GlobalExceptionHandler    : User already exists
+2025-11-26T08:40:33.296Z  INFO 8207 --- [user-service] [SpringApplicationShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2025-11-26T08:40:33.299Z  INFO 8207 --- [user-service] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2025-11-26T08:40:33.306Z  INFO 8207 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2025-11-26T08:40:33.315Z  INFO 8207 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2025-11-26T08:41:26.295Z  INFO 8554 --- [user-service] [main] org.example.App                          : Starting App using Java 21.0.9 with PID 8554 (/home/oni/Documents/personal/chat-group-4/user-service/app/build/classes/java/main started by oni in /home/oni/Documents/personal/chat-group-4/user-service/app)
+2025-11-26T08:41:26.298Z  INFO 8554 --- [user-service] [main] org.example.App                          : No active profile set, falling back to 1 default profile: "default"
+2025-11-26T08:41:27.115Z  INFO 8554 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JDBC repositories in DEFAULT mode.
+2025-11-26T08:41:27.148Z  INFO 8554 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 16 ms. Found 0 JDBC repository interfaces.
+2025-11-26T08:41:27.569Z  INFO 8554 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2025-11-26T08:41:27.583Z  INFO 8554 --- [user-service] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2025-11-26T08:41:27.583Z  INFO 8554 --- [user-service] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.48]
+2025-11-26T08:41:27.630Z  INFO 8554 --- [user-service] [main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2025-11-26T08:41:27.631Z  INFO 8554 --- [user-service] [main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1294 ms
+2025-11-26T08:41:27.762Z  INFO 8554 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2025-11-26T08:41:27.949Z  INFO 8554 --- [user-service] [main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@3c952a33
+2025-11-26T08:41:27.951Z  INFO 8554 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2025-11-26T08:41:28.808Z  INFO 8554 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2025-11-26T08:41:28.818Z  INFO 8554 --- [user-service] [main] org.example.App                          : Started App in 2.994 seconds (process running for 3.257)
+2025-11-26T08:41:28.825Z  WARN 8554 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2025-11-26T08:41:28.825Z  WARN 8554 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2025-11-26T08:41:34.789Z  INFO 8554 --- [user-service] [http-nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-11-26T08:41:34.790Z  INFO 8554 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2025-11-26T08:41:34.791Z  INFO 8554 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2025-11-26T08:44:56.531Z  INFO 8554 --- [user-service] [SpringApplicationShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2025-11-26T08:44:56.535Z  INFO 8554 --- [user-service] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2025-11-26T08:44:56.541Z  INFO 8554 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2025-11-26T08:44:56.548Z  INFO 8554 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2025-11-26T08:47:56.034Z  INFO 8949 --- [user-service] [main] org.example.App                          : Starting App using Java 21.0.9 with PID 8949 (/home/oni/Documents/personal/chat-group-4/user-service/app/build/classes/java/main started by oni in /home/oni/Documents/personal/chat-group-4/user-service/app)
+2025-11-26T08:47:56.037Z  INFO 8949 --- [user-service] [main] org.example.App                          : No active profile set, falling back to 1 default profile: "default"
+2025-11-26T08:47:56.840Z  INFO 8949 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JDBC repositories in DEFAULT mode.
+2025-11-26T08:47:56.861Z  INFO 8949 --- [user-service] [main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 14 ms. Found 0 JDBC repository interfaces.
+2025-11-26T08:47:57.290Z  INFO 8949 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2025-11-26T08:47:57.304Z  INFO 8949 --- [user-service] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2025-11-26T08:47:57.305Z  INFO 8949 --- [user-service] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.48]
+2025-11-26T08:47:57.353Z  INFO 8949 --- [user-service] [main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2025-11-26T08:47:57.354Z  INFO 8949 --- [user-service] [main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1278 ms
+2025-11-26T08:47:57.479Z  INFO 8949 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2025-11-26T08:47:57.651Z  INFO 8949 --- [user-service] [main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@36ef1d65
+2025-11-26T08:47:57.652Z  INFO 8949 --- [user-service] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2025-11-26T08:47:58.468Z  INFO 8949 --- [user-service] [main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2025-11-26T08:47:58.479Z  INFO 8949 --- [user-service] [main] org.example.App                          : Started App in 2.931 seconds (process running for 3.224)
+2025-11-26T08:47:58.482Z  WARN 8949 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2025-11-26T08:47:58.483Z  WARN 8949 --- [user-service] [main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2025-11-26T08:48:13.904Z  INFO 8949 --- [user-service] [http-nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-11-26T08:48:13.905Z  INFO 8949 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2025-11-26T08:48:13.907Z  INFO 8949 --- [user-service] [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2025-11-26T08:48:14.414Z  INFO 8949 --- [user-service] [http-nio-8080-exec-4] o.springdoc.api.AbstractOpenApiResource  : Init duration for springdoc-openapi is: 256 ms
+2025-11-26T08:48:24.897Z  INFO 8949 --- [user-service] [SpringApplicationShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2025-11-26T08:48:24.901Z  INFO 8949 --- [user-service] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2025-11-26T08:48:24.908Z  INFO 8949 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2025-11-26T08:48:24.912Z  INFO 8949 --- [user-service] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
