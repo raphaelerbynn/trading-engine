@@ -45,6 +45,7 @@ services:
       - REDIS_HOST=redis
       - EXCHANGE_PRIVATE_KEY=${EXCHANGE_PRIVATE_KEY}
       - MARKETS_ENDPOINT=${MARKETS_ENDPOINT}
+      - EXCHANGE_PRIVATE_KEY=${EXCHANGE_PRIVATE_KEY}
     depends_on:
       db:
         condition: service_healthy
