@@ -1,21 +1,26 @@
 package com.turntabl.order_processing_service.services;
 
-import com.turntabl.order_processing_service.clients.MallonExchangeClient;
-import com.turntabl.order_processing_service.dtos.*;
-import com.turntabl.order_processing_service.entities.Order;
-import com.turntabl.order_processing_service.entities.OrderSplit;
-import com.turntabl.order_processing_service.enums.OrderType;
-import com.turntabl.order_processing_service.enums.Sides;
-import com.turntabl.order_processing_service.exceptions.BadRequestException;
-import com.turntabl.order_processing_service.repositories.OrderProcessingRepository;
+import java.math.BigDecimal;
+import java.util.UUID;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.util.UUID;
+import com.turntabl.order_processing_service.clients.MallonExchangeClient;
+import com.turntabl.order_processing_service.dtos.ApiResponse;
+import com.turntabl.order_processing_service.dtos.CreateOrderRequest;
+import com.turntabl.order_processing_service.dtos.CreateOrderResponse;
+import com.turntabl.order_processing_service.dtos.ExchangeOrderResponse;
+import com.turntabl.order_processing_service.dtos.MarketDataResponse;
+import com.turntabl.order_processing_service.entities.Order;
+import com.turntabl.order_processing_service.entities.OrderSplit;
+import com.turntabl.order_processing_service.enums.OrderType;
+import com.turntabl.order_processing_service.enums.Sides;
+import com.turntabl.order_processing_service.exceptions.BadRequestException;
+import com.turntabl.order_processing_service.repositories.OrderProcessingRepository;
 
 @Service
 public class OrderProcessingService {
@@ -30,7 +35,7 @@ public class OrderProcessingService {
 
     @Transactional
     public ApiResponse<CreateOrderResponse> placeOrder(UUID portfolioId, CreateOrderRequest createOrderRequest) {
-        //basic fields validation
+        // basic fields validation
         if (createOrderRequest.symbol() == null || createOrderRequest.symbol().isBlank()) {
             throw new BadRequestException("Symbol required");
         }
@@ -47,24 +52,24 @@ public class OrderProcessingService {
         Sides side = createOrderRequest.side();
         OrderType type = createOrderRequest.type();
 
-//        if (side != Sides.BUY && side != Sides.SELL) {
-//            throw new BadRequestException("Invalid order side");
-//        }
-//        if (!type.equals("LIMIT") && !type.equals("MARKET")) {
-//            throw new BadRequestException("Invalid order type");
-//        }
+        // if (side != Sides.BUY && side != Sides.SELL) {
+        // throw new BadRequestException("Invalid order side");
+        // }
+        // if (!type.equals("LIMIT") && !type.equals("MARKET")) {
+        // throw new BadRequestException("Invalid order type");
+        // }
 
         BigDecimal qty = createOrderRequest.quantity();
         BigDecimal price = createOrderRequest.price();
 
-        //market data validation and limit checks
+        // market data validation and limit checks
         MarketDataResponse md = exchangeClient.getMarketData(createOrderRequest.symbol());
         if (md == null) {
             throw new BadRequestException("Unable to fetch market data for symbol");
         }
         logger.info(md.toString());
 
-        //validate qty
+        // validate qty
         if (side == Sides.BUY && qty.compareTo(md.BUY_LIMIT()) > 0) {
             throw new BadRequestException("Quantity exceeds buy limit");
         }
@@ -72,8 +77,7 @@ public class OrderProcessingService {
             throw new BadRequestException("Quantity exceeds sell limit");
         }
 
-
-        //price validation for limit and market orders
+        // price validation for limit and market orders
         if (type == OrderType.LIMIT) {
             if (price == null) {
                 throw new BadRequestException("Price required for LIMIT orders");
@@ -101,9 +105,8 @@ public class OrderProcessingService {
             price = null;
         }
 
-
-        //user funds or holdings validation using user service
-        //later we get funding from user service, now we are passing it manually
+        // user funds or holdings validation using user service
+        // later we get funding from user service, now we are passing it manually
         BigDecimal orderValue = (price == null) ? md.BID_PRICE().multiply(qty) : price.multiply(qty);
         if (side == Sides.BUY) {
             if (createOrderRequest.userBalance() == null) {
@@ -118,7 +121,7 @@ public class OrderProcessingService {
             }
         }
 
-        //inserting orders to db if all passes
+        // inserting orders to db if all passes
         Order order = new Order(
                 portfolioId,
                 createOrderRequest.symbol(),
@@ -126,26 +129,24 @@ public class OrderProcessingService {
                 type,
                 qty,
                 price,
-                side == Sides.SELL ? qty : BigDecimal.ZERO,        // reservedHoldings
-                side == Sides.BUY ? orderValue : BigDecimal.ZERO   // reservedFunds
+                side == Sides.SELL ? qty : BigDecimal.ZERO, // reservedHoldings
+                side == Sides.BUY ? orderValue : BigDecimal.ZERO // reservedFunds
         );
 
-        //send order to exchange
-        ExchangeOrderResponse exchangeResponse =
-                exchangeClient.sendOrderToExchange(
-                        order.getSymbol(),
-                        order.getSide(),
-                        order.getType(),
-                        qty,
-                        price
-                );
+        // send order to exchange
+        ExchangeOrderResponse exchangeResponse = exchangeClient.sendOrderToExchange(
+                order.getSymbol(),
+                order.getSide(),
+                order.getType(),
+                qty,
+                price);
         logger.info(exchangeResponse.toString());
         order.setExchangeOrderId(exchangeResponse.exchangeOrderId());
 
         Order insertedOrder = orderProcessingRepository.insertNewOrder(order);
         OrderSplit split = new OrderSplit();
         split.setOrderId(insertedOrder.getOrderId());
-        split.setExchangeId(null); //TODO: Update with real exchange id
+        split.setExchangeId(null); // TODO: Update with real exchange id
         split.setRatio(BigDecimal.ONE);
         split.setQuantity(qty);
         split.setPrice(price);
@@ -166,8 +167,7 @@ public class OrderProcessingService {
                 order.getQuantity(),
                 order.getPrice(),
                 exchangeResponse.status(),
-                insertedOrder.getCreatedAt()
-        );
+                insertedOrder.getCreatedAt());
 
         return new ApiResponse<>("Order placed successfully", response);
     }
