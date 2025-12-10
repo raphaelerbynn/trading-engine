@@ -26,8 +26,14 @@ public class GatewayRoutesConfig {
                 .filters(f -> f.filter(authFilter.apply(new AuthenticationFilter.Config())))
                 .uri("http://user-service:8080"))
 
+            .route("exchange-public", r -> r
+                .path("/exchanges/*")             
+                .and()
+                .predicate(p -> !p.getRequest().getURI().getPath().equals("/exchanges"))
+                .uri("http://user-service:8080"))
+
              .route("market-data-service-protected", r -> r
-                .path("/exchanges/**", "/exchange-products/**", "/orderbook/**")
+                .path("/exchanges", "/exchange-products/**", "/orderbook/**")
                 .filters(f -> f.filter(authFilter.apply(new AuthenticationFilter.Config())))
                 .uri("http://market-data-service:8080"))
 
