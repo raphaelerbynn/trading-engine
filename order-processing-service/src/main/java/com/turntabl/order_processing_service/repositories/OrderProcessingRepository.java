@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Repository
@@ -166,6 +167,65 @@ public class OrderProcessingRepository {
                 execution.timestamp(),
                 execution.price(),
                 execution.quantity()
+        );
+    }
+
+    public ExecutionResponse getExecutionByOrderIdAndTimestamp(String exchangeOrderId, String timestamp) {
+        String sql = """
+            SELECT execution_id, execution_order_id, timestamp, price, quantity
+            FROM order_management.executions
+            WHERE execution_order_id = ? AND timestamp = ?
+        """;
+
+        return jdbcTemplate.queryForObject(
+                sql,
+                executionRowMapper,
+                exchangeOrderId,
+                timestamp
+        );
+    }
+
+    public OrderSplit findOrderSplitByExchangeOrderId(String exchangeOrderId) {
+        String sql = """
+            SELECT order_split_id, order_id, exchange_id, ratio, quantity, price, status, exchange_order_id, cumulative_quantity, cumulative_price, created_at, updated_at
+            FROM order_management.order_splits
+            WHERE exchange_order_id = ?
+        """;
+
+        return jdbcTemplate.queryForObject(
+                sql,
+                orderSplitRowMapper,
+                exchangeOrderId
+        );
+    }
+
+    public List<ExecutionResponse> getExecutionsByExchangeOrderId(String exchangeOrderId) {
+        String sql = """
+            SELECT execution_id, execution_order_id, timestamp, price, quantity
+            FROM order_management.executions
+            WHERE execution_order_id = ?
+        """;
+
+        return jdbcTemplate.query(
+                sql,
+                executionRowMapper,
+                exchangeOrderId
+        );
+    }
+
+    public void updateOrderSplit(OrderSplit split) {
+        String sql = """
+            UPDATE order_management.order_splits
+            SET status = ?, cumulative_quantity = ?, cumulative_price = ?, updated_at = NOW()
+            WHERE order_split_id = ?
+        """;
+
+        jdbcTemplate.update(
+                sql,
+                split.getStatus(),
+                split.getCumulativeQuantity(),
+                split.getCumulativePrice(),
+                split.getOrderSplitId()
         );
     }
 }

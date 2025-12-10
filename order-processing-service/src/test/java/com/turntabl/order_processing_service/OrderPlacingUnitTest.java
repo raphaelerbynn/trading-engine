@@ -8,6 +8,7 @@ import com.turntabl.order_processing_service.enums.OrderType;
 import com.turntabl.order_processing_service.enums.Sides;
 import com.turntabl.order_processing_service.exceptions.BadRequestException;
 import com.turntabl.order_processing_service.repositories.OrderProcessingRepository;
+import com.turntabl.order_processing_service.services.ExchangeOrderIdPublisher;
 import com.turntabl.order_processing_service.services.ExchangeService;
 import com.turntabl.order_processing_service.services.OrderProcessingService;
 import org.junit.jupiter.api.*;
@@ -28,6 +29,9 @@ public class OrderPlacingUnitTest {
 
     @Mock
     private ExchangeService exchangeService;
+
+    @Mock
+    private ExchangeOrderIdPublisher exchangeOrderIdPublisher;
 
     private MockedConstruction<MallonExchangeClient> mockedClients;
 
@@ -111,6 +115,9 @@ public class OrderPlacingUnitTest {
                             .thenReturn(defaultOrderResp);
                 }
         );
+
+        //mock exchangeOrderIdPublisher method orderIdPublisher to do nothing
+        doNothing().when(exchangeOrderIdPublisher).orderIdPublisher(any());
     }
 
     @AfterEach

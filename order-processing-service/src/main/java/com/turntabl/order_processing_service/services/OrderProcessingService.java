@@ -293,6 +293,10 @@ public class OrderProcessingService {
         if (allOpen) {
             return "OPEN";
         }
+        boolean allFailed = splitStatuses.stream().allMatch(status -> status.equals("FAILED"));
+        if (allFailed) {
+            return "FAILED";
+        }
         return "NEW";
     }
 
@@ -361,6 +365,63 @@ public class OrderProcessingService {
         logger.info("Order splits created: {}", splits);
 
         return splits;
+    }
+
+    //function to get order executions and update database with status
+    public void computeAndUpdateOrderStatus(OrderbookListenerResponse orderUpdate) {
+        if (orderUpdate.cumulativeQuantity().equals(BigDecimal.ZERO)) {
+            logger.info("No executions in the order update: {}", orderUpdate);
+            return;
+        }
+        //check if that execution is saved
+        ExecutionResponse executionResponse = orderProcessingRepository.getExecutionByOrderIdAndTimestamp(
+                orderUpdate.exechangeOrderId(),
+                orderUpdate.timestamp()
+        );
+        if (executionResponse != null) {
+            logger.info("Execution already processed: {}", executionResponse);
+            return;
+        }
+
+        //save execution to database
+        orderProcessingRepository.insertExecution(
+                new ExecutionFromExchange(
+                        orderUpdate.timestamp(),
+                        orderUpdate.cumulativePrice(),
+                        orderUpdate.cumulativeQuantity()
+                ),
+                orderUpdate.exechangeOrderId()
+        );
+
+        //fetch split orders and calculate cumulatives
+            //get split by exchange order id
+        OrderSplit split = orderProcessingRepository.findOrderSplitByExchangeOrderId(orderUpdate.exechangeOrderId());
+        if (split == null) {
+            logger.error("Order split not found for exchange order id: {}", orderUpdate.exechangeOrderId());
+            return;
+        }
+            //get executions for the exchange order id saved
+        List<ExecutionResponse> executions = orderProcessingRepository.getExecutionsByExchangeOrderId(
+                orderUpdate.exechangeOrderId()
+        );
+        logger.info("Executions fetched for exchange order id {}: {}", orderUpdate.exechangeOrderId(), executions);
+            //sum execution quantities and prices
+        BigDecimal cumulativeQty = executions.stream()
+                .map(ExecutionResponse::quantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cumulativePrice = executions.stream()
+                .map(ExecutionResponse::price)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        //update split order status and cumulatives
+        split.setCumulativeQuantity(cumulativeQty);
+        split.setCumulativePrice(cumulativePrice);
+        if (cumulativeQty.compareTo(split.getQuantity()) >= 0) {
+            split.setStatus("FILLED");
+        } else {
+            split.setStatus("PARTIALLY_FILLED");
+        }
+        orderProcessingRepository.updateOrderSplit(split);
     }
 
 }
