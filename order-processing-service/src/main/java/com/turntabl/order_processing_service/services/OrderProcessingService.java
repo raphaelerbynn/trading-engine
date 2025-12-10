@@ -44,6 +44,9 @@ public class OrderProcessingService {
             BigDecimal score
     ) {}
 
+    @Autowired
+    ExchangeOrderIdPublisher exchangeOrderIdPublisher;
+
     @Transactional
     public ApiResponse<CreateOrderResponse> placeOrder(UUID portfolioId, CreateOrderRequest createOrderRequest) {
         // basic fields validation
@@ -190,6 +193,9 @@ public class OrderProcessingService {
             split.setCumulativeQuantity(exchangeResponse.cumulativeQuantity());
             split.setStatus(exchangeResponse.status());
             split.setExchangeOrderId(exchangeResponse.exchangeOrderId());
+
+            exchangeOrderIdPublisher.orderIdPublisher(exchangeResponse.exchangeOrderId());
+
 
             //trach status
             splitStatuses.add(split.getStatus());

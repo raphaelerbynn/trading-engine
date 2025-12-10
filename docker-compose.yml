@@ -7,6 +7,7 @@ services:
       - SPRING_PROFILES_ACTIVE=docker
       - DATASOURCE_URL=jdbc:postgresql://db:5432/${MDS_DBNAME}?user=${MDS_DBUSER}&password=${MDS_DBPASS}
       - REDIS_HOST=redis
+      - REDIS_PORT=6379
     depends_on:
       db:
         condition: service_healthy
@@ -25,6 +26,7 @@ services:
       - REDIS_HOST=redis
       - EXCHANGE_PRIVATE_KEY=${EXCHANGE_PRIVATE_KEY}
       - MARKETS_ENDPOINT=${MARKETS_ENDPOINT}
+      - REDIS_PORT=6379
     depends_on:
       db:
         condition: service_healthy
