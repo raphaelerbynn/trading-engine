@@ -7,9 +7,9 @@ set -eu
 if [ -n "$DATABASES" ]; then
     echo "Creating databases"
     for db in $(echo $DATABASES | tr ':' ' '); do
-        local database=$(echo $db | tr ',' ' ' | awk '{print $1}')
-        local owner=$(echo $db | tr ',' ' ' | awk '{print $2}')
-        local password=$(echo $db | tr ',' ' ' | awk '{print $3}')
+        database=$(echo $db | tr ',' ' ' | awk '{print $1}')
+        owner=$(echo $db | tr ',' ' ' | awk '{print $2}')
+        password=$(echo $db | tr ',' ' ' | awk '{print $3}')
 
         echo "  Creating database '$database'"
 

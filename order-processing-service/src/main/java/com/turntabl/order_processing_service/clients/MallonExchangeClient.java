@@ -7,7 +7,7 @@ import com.turntabl.order_processing_service.exceptions.BadRequestException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.env.Environment;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientException;
@@ -23,11 +23,14 @@ public class MallonExchangeClient {
 
     Logger logger = LoggerFactory.getLogger(MallonExchangeClient.class);
     private final WebClient client;
-    private final Environment env;
+//    private final Environment env;
 
+    @Value("${exchange.private-key}")
+    private String apiKey;
 
-    public MallonExchangeClient(Environment env) {
-        this.env = env;
+    public MallonExchangeClient() {
+//        this.env = env;
+        this.apiKey = System.getenv("EXCHANGE_API_KEY");
         this.client = WebClient.builder()
                 .baseUrl("https://exchange.matraining.com")
                 .build();
@@ -41,7 +44,7 @@ public class MallonExchangeClient {
             BigDecimal qty,
             BigDecimal price
     ) {
-        String apiKey = "45566655";
+
         if (apiKey == null || apiKey.isBlank()) {
             throw new BadRequestException("Missing Exchange API key");
         }
