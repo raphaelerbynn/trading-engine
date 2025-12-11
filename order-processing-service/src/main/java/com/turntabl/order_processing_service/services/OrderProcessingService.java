@@ -371,7 +371,7 @@ public class OrderProcessingService {
         }
         //check if that execution is saved
         ExecutionResponse executionResponse = orderProcessingRepository.getExecutionByOrderIdAndTimestamp(
-                orderUpdate.exechangeOrderId(),
+                orderUpdate.exchangeOrderId(),
                 orderUpdate.timestamp()
         );
         if (executionResponse != null) {
@@ -386,21 +386,21 @@ public class OrderProcessingService {
                         orderUpdate.cumulativePrice(),
                         orderUpdate.cumulativeQuantity()
                 ),
-                orderUpdate.exechangeOrderId()
+                orderUpdate.exchangeOrderId()
         );
 
         //fetch split orders and calculate cumulatives
             //get split by exchange order id
-        OrderSplit split = orderProcessingRepository.findOrderSplitByExchangeOrderId(orderUpdate.exechangeOrderId());
+        OrderSplit split = orderProcessingRepository.findOrderSplitByExchangeOrderId(orderUpdate.exchangeOrderId());
         if (split == null) {
-            logger.error("Order split not found for exchange order id: {}", orderUpdate.exechangeOrderId());
+            logger.error("Order split not found for exchange order id: {}", orderUpdate.exchangeOrderId());
             return;
         }
             //get executions for the exchange order id saved
         List<ExecutionResponse> executions = orderProcessingRepository.getExecutionsByExchangeOrderId(
-                orderUpdate.exechangeOrderId()
+                orderUpdate.exchangeOrderId()
         );
-        logger.info("Executions fetched for exchange order id {}: {}", orderUpdate.exechangeOrderId(), executions);
+        logger.info("Executions fetched for exchange order id {}: {}", orderUpdate.exchangeOrderId(), executions);
             //sum execution quantities and prices
         BigDecimal cumulativeQty = executions.stream()
                 .map(ExecutionResponse::quantity)

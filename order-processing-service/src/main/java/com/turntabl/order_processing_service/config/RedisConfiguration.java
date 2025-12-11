@@ -3,8 +3,6 @@ package com.turntabl.order_processing_service.config;
 import com.turntabl.order_processing_service.services.OrderProcessingService;
 import com.turntabl.order_processing_service.services.OrderUpdateListener;
 import com.turntabl.order_processing_service.services.OrderUpdateProcessor;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,9 +30,6 @@ public class RedisConfiguration {
 
     @Value("${spring.data.redis.port}")
     private int port;
-//
-//    @Autowired
-//    OrderUpdateProcessor processor;
 
     @Bean
     LettuceConnectionFactory lettuceConnectionFactory() {
@@ -91,14 +86,11 @@ public class RedisConfiguration {
         return container;
     }
 
-//    @Bean
-//    @PostConstruct
-//    public OrderUpdateProcessor orderUpdateProcessor(
-//            OrderUpdateQueue queue,
-//            OrderProcessingService orderProcessingService
-//    ) {
-//
-//        processor.startProcessorThread();
-//        return processor;
-//    }
+    @Bean
+    public OrderUpdateProcessor orderUpdateProcessor(
+            OrderUpdateQueue queue,
+            OrderProcessingService orderProcessingService
+    ) {
+        return new OrderUpdateProcessor(queue, orderProcessingService);
+    }
 }

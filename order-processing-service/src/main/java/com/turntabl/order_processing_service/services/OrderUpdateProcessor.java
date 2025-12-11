@@ -13,21 +13,26 @@ public class OrderUpdateProcessor {
 
     Logger logger = LoggerFactory.getLogger(OrderUpdateProcessor.class);
 
-    @Autowired
-    private OrderUpdateQueue queue;
+    private final OrderUpdateQueue queue;
+    private final OrderProcessingService orderService;
 
-    @Autowired
-    private OrderProcessingService orderService;
+    public OrderUpdateProcessor(OrderUpdateQueue queue, OrderProcessingService orderService) {
+        this.queue = queue;
+        this.orderService = orderService;
+    }
+
 
     @PostConstruct
     public void startProcessorThread() {
+        logger.info("Order processor update called...");
         Thread worker = new Thread(() -> {
             while (true) {
                 try {
                     OrderbookListenerResponse update = queue.take();
-                    logger.info("Processing order update for order ID: {}", update.exechangeOrderId());
+
+                    logger.info("Processing order update for order ID: {}", update.exchangeOrderId());
                     orderService.computeAndUpdateOrderStatus(update);
-                    logger.info("Completed processing order update for order ID: {}", update.exechangeOrderId());
+                    logger.info("Completed processing order update for order ID: {}", update.exchangeOrderId());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     logger.info("OrderUpdateProcessor thread interrupted, shutting down. Error: {}", e.getMessage());
@@ -36,6 +41,7 @@ public class OrderUpdateProcessor {
             }
         });
 
+        worker.setName("order-update-processor");
         worker.setDaemon(true);
         worker.start();
     }

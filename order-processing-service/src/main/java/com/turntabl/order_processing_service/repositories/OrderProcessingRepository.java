@@ -11,11 +11,13 @@ import com.turntabl.order_processing_service.utils.Helpers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -62,8 +64,8 @@ public class OrderProcessingRepository {
     private RowMapper<ExecutionResponse> executionRowMapper = (rs, rowNum) -> {
         return new ExecutionResponse(
                 UUID.fromString(rs.getString("execution_id")),
-                UUID.fromString(rs.getString("execution_order_id")),
-                rs.getString("timestamp"),
+                UUID.fromString(rs.getString("exchange_order_id")),
+                rs.getTimestamp("timestamp").toInstant().toString(),
                 rs.getBigDecimal("price"),
                 rs.getBigDecimal("quantity")
         );
@@ -151,61 +153,77 @@ public class OrderProcessingRepository {
 
     public ExecutionResponse insertExecution(ExecutionFromExchange execution, String executionOrderId) {
         String sql = """
-            INSERT INTO order_management.executions (
-                execution_order_id,
+            INSERT INTO order_management.order_executions (
+                exchange_order_id,
                 timestamp,
                 price,
                 quantity
             ) VALUES (
-                ?, ?, ?, ?
+                ?, CAST(? AS TIMESTAMP), ?, ?
             )
-            RETURNING execution_id, execution_order_id, timestamp, price, quantity
+            RETURNING execution_id, exchange_order_id, timestamp, price, quantity
         """;
 
+        String formatted = execution.timestamp().replace("T", " ");
         return jdbcTemplate.queryForObject(
                 sql,
                 executionRowMapper,
                 executionOrderId,
-                execution.timestamp(),
+                formatted,
                 execution.price(),
                 execution.quantity()
         );
     }
 
     public ExecutionResponse getExecutionByOrderIdAndTimestamp(String exchangeOrderId, String timestamp) {
-        String sql = """
-            SELECT execution_id, execution_order_id, timestamp, price, quantity
-            FROM order_management.executions
-            WHERE execution_order_id = ? AND timestamp = ?
-        """;
+        try {
+            String formatted = timestamp.replace("T", " ");
 
-        return jdbcTemplate.queryForObject(
-                sql,
-                executionRowMapper,
-                exchangeOrderId,
-                timestamp
-        );
+            String sql = """
+            SELECT
+                execution_id, exchange_order_id, timestamp, price, quantity
+                FROM order_management.order_executions
+                WHERE exchange_order_id = ? AND timestamp = CAST(? AS TIMESTAMP)
+            """;
+
+            return jdbcTemplate.queryForObject(
+                    sql,
+                    executionRowMapper,
+                    exchangeOrderId, formatted
+            );
+        }
+        catch (EmptyResultDataAccessException e) {
+            logger.info("No execution found for exchangeOrderId={} at timestamp={}", exchangeOrderId, timestamp);
+            return null;
+        }
     }
 
-    public OrderSplit findOrderSplitByExchangeOrderId(String exchangeOrderId) {
-        String sql = """
-            SELECT order_split_id, order_id, exchange_id, ratio, quantity, price, status, exchange_order_id, cumulative_quantity, cumulative_price, created_at, updated_at
-            FROM order_management.order_splits
-            WHERE exchange_order_id = ?
-        """;
 
-        return jdbcTemplate.queryForObject(
-                sql,
-                orderSplitRowMapper,
-                exchangeOrderId
-        );
+    public OrderSplit findOrderSplitByExchangeOrderId(String exchangeOrderId) {
+        try {
+            String sql = """
+                        SELECT order_split_id, order_id, exchange_id, ratio, quantity, price, status, exchange_order_id, cumulative_quantity, cumulative_price, created_at, updated_at
+                        FROM order_management.order_splits
+                        WHERE exchange_order_id = ?
+                    """;
+
+            return jdbcTemplate.queryForObject(
+                    sql,
+                    orderSplitRowMapper,
+                    exchangeOrderId
+            );
+        }
+        catch (EmptyResultDataAccessException e) {
+            logger.info("No order split found for exchangeOrderId={}", exchangeOrderId);
+            return null;
+        }
     }
 
     public List<ExecutionResponse> getExecutionsByExchangeOrderId(String exchangeOrderId) {
         String sql = """
-            SELECT execution_id, execution_order_id, timestamp, price, quantity
-            FROM order_management.executions
-            WHERE execution_order_id = ?
+            SELECT execution_id, exchange_order_id, timestamp, price, quantity
+            FROM order_management.order_executions
+            WHERE exchange_order_id = ?
         """;
 
         return jdbcTemplate.query(

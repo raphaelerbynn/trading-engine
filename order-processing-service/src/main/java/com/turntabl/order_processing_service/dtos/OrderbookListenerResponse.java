@@ -1,15 +1,14 @@
 package com.turntabl.order_processing_service.dtos;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.math.BigDecimal;
 
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record OrderbookListenerResponse(
-        @JsonProperty("orderID")
-        String exechangeOrderId,
-        @JsonProperty("cumQty")
+        String exchangeOrderId,
         BigDecimal cumulativeQuantity,
-        @JsonProperty("cumPrx")
         BigDecimal cumulativePrice,
         String timestamp
 ) { }
