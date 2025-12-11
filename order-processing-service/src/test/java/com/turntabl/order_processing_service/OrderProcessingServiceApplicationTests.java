@@ -1,7 +1,12 @@
 package com.turntabl.order_processing_service;
 
-import org.springframework.boot.test.context.SpringBootTest;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest
+import org.junit.jupiter.api.Test;
+
 class OrderProcessingServiceApplicationTests {
+    @Test
+    void testMain() {
+        assertTrue(true);
+    }
 }

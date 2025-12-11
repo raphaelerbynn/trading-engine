@@ -74,7 +74,7 @@ public class ExchangeService {
         ParameterizedTypeReference<Boolean> responseType = new ParameterizedTypeReference<Boolean>() {
         };
         String url = String.format("%s/%s/order/%s", exchangeUrl, privateKey, orderId);
-        ResponseEntity<Boolean> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity,
+        ResponseEntity<Boolean> responseEntity = restTemplate.exchange(url, HttpMethod.PUT, requestEntity,
                 responseType);
 
         if (responseEntity.getStatusCode().is4xxClientError() || responseEntity.getStatusCode().is5xxServerError())
