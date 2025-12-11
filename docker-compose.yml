@@ -8,6 +8,7 @@ services:
       - JWT_EXPIRATION_TIME=${JWT_EXPIRATION_TIME}
       - JWT_SIGNATURE_ALGORITHM=${JWT_SIGNATURE_ALGORITHM}
       - REDIS_HOST=redis
+      - REDIS_PORT=6379
       - USERS_ENDPOINT=${USERS_ENDPOINT}
 
   user-service:
@@ -45,6 +46,7 @@ services:
       - REDIS_HOST=redis
       - EXCHANGE_PRIVATE_KEY=${EXCHANGE_PRIVATE_KEY}
       - MARKETS_ENDPOINT=${MARKETS_ENDPOINT}
+      - EXCHANGE_PRIVATE_KEY=${EXCHANGE_PRIVATE_KEY}
     depends_on:
       db:
         condition: service_healthy

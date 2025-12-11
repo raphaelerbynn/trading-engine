@@ -28,7 +28,6 @@ public class GatewayRoutesConfig {
 
              .route("market-data-service-protected", r -> r
                 .path("/exchanges/**", "/exchange-products/**", "/orderbook/**")
-                .filters(f -> f.filter(authFilter.apply(new AuthenticationFilter.Config())))
                 .uri("http://market-data-service:8080"))
 
              .route("market-data-service-protected", r -> r

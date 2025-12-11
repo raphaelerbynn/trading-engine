@@ -34,7 +34,8 @@ dependencies {
     implementation(libs.guava)
     implementation("io.jsonwebtoken:jjwt-api:0.11.5")
     implementation("org.springframework.cloud:spring-cloud-starter-gateway")
-    implementation("org.springframework.boot:spring-boot-starter-webflux") // Reactive web
+    implementation("org.springframework.boot:spring-boot-starter-webflux")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:2.8.14")
     implementation("jakarta.validation:jakarta.validation-api:3.1.1")
     implementation("me.paulschwarz:spring-dotenv:4.0.0")
