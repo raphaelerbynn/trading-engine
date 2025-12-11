@@ -1,5 +1,7 @@
 package com.turntabl.order_processing_service.repositories;
 
+import com.turntabl.order_processing_service.dtos.ExecutionFromExchange;
+import com.turntabl.order_processing_service.dtos.ExecutionResponse;
 import com.turntabl.order_processing_service.entities.Order;
 import com.turntabl.order_processing_service.entities.OrderSplit;
 import com.turntabl.order_processing_service.enums.OrderType;
@@ -52,6 +54,16 @@ public class OrderProcessingRepository {
         split.setCreatedAt(rs.getTimestamp("created_at").toInstant());
         split.setUpdatedAt(rs.getTimestamp("updated_at").toInstant());
         return split;
+    };
+
+    private RowMapper<ExecutionResponse> executionRowMapper = (rs, rowNum) -> {
+        return new ExecutionResponse(
+                UUID.fromString(rs.getString("execution_id")),
+                UUID.fromString(rs.getString("execution_order_id")),
+                rs.getString("timestamp"),
+                rs.getBigDecimal("price"),
+                rs.getBigDecimal("quantity")
+        );
     };
 
 
@@ -131,6 +143,29 @@ public class OrderProcessingRepository {
                 split.getExchangeOrderId(),
                 split.getCumulativeQuantity(),
                 split.getCumulativePrice()
+        );
+    }
+
+    public ExecutionResponse insertExecution(ExecutionFromExchange execution, String executionOrderId) {
+        String sql = """
+            INSERT INTO order_management.executions (
+                execution_order_id,
+                timestamp,
+                price,
+                quantity
+            ) VALUES (
+                ?, ?, ?, ?
+            )
+            RETURNING execution_id, execution_order_id, timestamp, price, quantity
+        """;
+
+        return jdbcTemplate.queryForObject(
+                sql,
+                executionRowMapper,
+                executionOrderId,
+                execution.timestamp(),
+                execution.price(),
+                execution.quantity()
         );
     }
 }

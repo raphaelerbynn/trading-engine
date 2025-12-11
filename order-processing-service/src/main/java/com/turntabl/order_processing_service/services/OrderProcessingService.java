@@ -1,20 +1,21 @@
 package com.turntabl.order_processing_service.services;
 
 import java.math.BigDecimal;
-import java.util.UUID;
+import java.math.RoundingMode;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import com.turntabl.order_processing_service.dtos.*;
+import com.turntabl.order_processing_service.exceptions.ExternalServiceException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.turntabl.order_processing_service.clients.MallonExchangeClient;
-import com.turntabl.order_processing_service.dtos.ApiResponse;
-import com.turntabl.order_processing_service.dtos.CreateOrderRequest;
-import com.turntabl.order_processing_service.dtos.CreateOrderResponse;
-import com.turntabl.order_processing_service.dtos.ExchangeOrderResponse;
-import com.turntabl.order_processing_service.dtos.MarketDataResponse;
 import com.turntabl.order_processing_service.entities.Order;
 import com.turntabl.order_processing_service.entities.OrderSplit;
 import com.turntabl.order_processing_service.enums.OrderType;
@@ -27,11 +28,21 @@ public class OrderProcessingService {
 
     Logger logger = LoggerFactory.getLogger(OrderProcessingService.class);
 
+    @Value("${exchange.private-key}")
+    private String apiKey;
+
     @Autowired
     OrderProcessingRepository orderProcessingRepository;
 
     @Autowired
-    MallonExchangeClient exchangeClient;
+    ExchangeService exchangeService;
+
+    private record ExchangeRank(
+            String id,
+            MarketDataResponse md,
+            BigDecimal liquidity,
+            BigDecimal score
+    ) {}
 
     @Transactional
     public ApiResponse<CreateOrderResponse> placeOrder(UUID portfolioId, CreateOrderRequest createOrderRequest) {
@@ -63,19 +74,47 @@ public class OrderProcessingService {
         BigDecimal price = createOrderRequest.price();
 
         // market data validation and limit checks
-        MarketDataResponse md = exchangeClient.getMarketData(createOrderRequest.symbol());
-        if (md == null) {
+//        MarketDataResponse md = exchangeClient.getMarketData(createOrderRequest.symbol());
+
+        //fetch all exchanges
+        List<ExchangeUrlResponse> exchangeUrls = exchangeService.getAllExchangesLink();
+
+        Map<String, MallonExchangeClient> exchangeClients = exchangeUrls.stream()
+                        .collect(Collectors.toMap(
+                                ExchangeUrlResponse::id,
+                                ex -> new MallonExchangeClient(ex.url(), this.apiKey)
+                        ));
+
+        Map<String, MarketDataResponse> mdMap = new LinkedHashMap<>();
+        //get liquidity from all exchanges
+        Map<String, BigDecimal> liquidityMap = new HashMap<>();
+
+        //fetch market data from all exchanges
+        exchangeClients.forEach((id, client) -> {
+            MarketDataResponse md = client.getMarketData(createOrderRequest.symbol());
+            if (md != null) {
+                mdMap.put(id, md);
+            }
+
+            List<OrderBookEntry> book = client.getOrderBook(createOrderRequest.symbol(), side);
+            liquidityMap.put(id, computeLiquidity(book, side));
+        });
+
+
+        if (mdMap.isEmpty()) {
             throw new BadRequestException("Unable to fetch market data for symbol");
         }
-        logger.info(md.toString());
 
-        // validate qty
-        if (side == Sides.BUY && qty.compareTo(md.BUY_LIMIT()) > 0) {
-            throw new BadRequestException("Quantity exceeds buy limit");
+        List<ExchangeRank> ranked = rankExchanges(mdMap, liquidityMap, side);
+
+        if (ranked.isEmpty()) {
+            throw new BadRequestException("No tradable liquidity found");
         }
-        if (side == Sides.SELL && qty.compareTo(md.SELL_LIMIT()) > 0) {
-            throw new BadRequestException("Quantity exceeds sell limit");
-        }
+
+        //choose the best market data based on BUY or SELL
+        MarketDataResponse md = ranked.getFirst().md;
+
+        logger.info("Best market price used for the order - {}", md);
 
         // price validation for limit and market orders
         if (type == OrderType.LIMIT) {
@@ -85,29 +124,15 @@ public class OrderProcessingService {
             if (price.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BadRequestException("Price must be positive");
             }
-
-            BigDecimal last = md.LAST_TRADED_PRICE();
-            BigDecimal shift = md.MAX_PRICE_SHIFT();
-
-            // last traded 0 means no trades yet so we allow any price <= shift
-            if (last.compareTo(BigDecimal.ZERO) == 0) {
-                if (price.compareTo(shift) > 0) {
-                    throw new BadRequestException("Price exceeds allowed max price shift");
-                }
-            } else {
-                // if last price is not 0, we check the difference from last traded price
-                BigDecimal diff = price.subtract(last).abs();
-                if (diff.compareTo(shift) > 0) {
-                    throw new BadRequestException("Price exceeds allowed max price shift away from last traded price");
-                }
-            }
         } else {
-            price = null;
+            price = (side == Sides.BUY) ? md.ASK_PRICE() : md.BID_PRICE();
         }
 
+
         // user funds or holdings validation using user service
-        // later we get funding from user service, now we are passing it manually
-        BigDecimal orderValue = (price == null) ? md.BID_PRICE().multiply(qty) : price.multiply(qty);
+        // TODO: later we get funding from user service, now we are passing it manually
+        BigDecimal orderValue = price.multiply(qty);
+        logger.info("Order value calculated: {}, quantity: {}, price: {}", orderValue, qty, price);
         if (side == Sides.BUY) {
             if (createOrderRequest.userBalance() == null) {
                 throw new BadRequestException("User balance not provided");
@@ -121,7 +146,7 @@ public class OrderProcessingService {
             }
         }
 
-        // inserting orders to db if all passes
+        //create order object
         Order order = new Order(
                 portfolioId,
                 createOrderRequest.symbol(),
@@ -132,43 +157,204 @@ public class OrderProcessingService {
                 side == Sides.SELL ? qty : BigDecimal.ZERO, // reservedHoldings
                 side == Sides.BUY ? orderValue : BigDecimal.ZERO // reservedFunds
         );
-
-        // send order to exchange
-        ExchangeOrderResponse exchangeResponse = exchangeClient.sendOrderToExchange(
-                order.getSymbol(),
-                order.getSide(),
-                order.getType(),
-                qty,
-                price);
-        logger.info(exchangeResponse.toString());
-        order.setExchangeOrderId(exchangeResponse.exchangeOrderId());
-
         Order insertedOrder = orderProcessingRepository.insertNewOrder(order);
-        OrderSplit split = new OrderSplit();
-        split.setOrderId(insertedOrder.getOrderId());
-        split.setExchangeId(null); // TODO: Update with real exchange id
-        split.setRatio(BigDecimal.ONE);
-        split.setQuantity(qty);
-        split.setPrice(price);
-        split.setCumulativePrice(exchangeResponse.cumulativePrice());
-        split.setCumulativeQuantity(exchangeResponse.cumulativeQuantity());
-        split.setStatus(exchangeResponse.status());
-        split.setExchangeOrderId(exchangeResponse.exchangeOrderId());
 
-        orderProcessingRepository.insertSplit(split);
+        //splitting of order across exchanges by score
+        List<OrderSplit> splits = buildSplits(
+                ranked,
+                side,
+                price,
+                qty
+        );
+
+         //get split statuses
+        List<String> splitStatuses = new ArrayList<>();
+
+        //execute each split
+        for (OrderSplit split : splits) {
+            MallonExchangeClient client = exchangeClients.get(split.getExchangeId().toString());
+            if (client == null) {
+                throw new ExternalServiceException("Exchange client not found for exchange id: " + split.getExchangeId());
+            }
+            //send order to exchange
+            ExchangeOrderResponse exchangeResponse = client.sendOrderToExchange(
+                    order.getSymbol(),
+                    order.getSide(),
+                    order.getType(),
+                    split.getQuantity(),
+                    split.getPrice()
+            );
+            logger.info("Exchange response for split: {}", exchangeResponse.toString());
+            split.setOrderId(insertedOrder.getOrderId());
+            split.setCumulativePrice(exchangeResponse.cumulativePrice());
+            split.setCumulativeQuantity(exchangeResponse.cumulativeQuantity());
+            split.setStatus(exchangeResponse.status());
+            split.setExchangeOrderId(exchangeResponse.exchangeOrderId());
+
+            //trach status
+            splitStatuses.add(split.getStatus());
+
+            orderProcessingRepository.insertSplit(split);
+
+            //save executions
+            if (exchangeResponse.executions() != null) {
+                for (ExecutionFromExchange exec : exchangeResponse.executions()) {
+                    orderProcessingRepository.insertExecution(exec, exchangeResponse.exchangeOrderId());
+                }
+            }
+        }
+
 
         CreateOrderResponse response = new CreateOrderResponse(
                 insertedOrder.getOrderId(),
                 insertedOrder.getPortfolioId(),
-                exchangeResponse.exchangeOrderId(),
                 order.getSymbol(),
                 order.getSide(),
                 order.getType(),
                 order.getQuantity(),
                 order.getPrice(),
-                exchangeResponse.status(),
-                insertedOrder.getCreatedAt());
+                determineParentStatus(splitStatuses),
+                insertedOrder.getCreatedAt()
+        );
 
         return new ApiResponse<>("Order placed successfully", response);
     }
+
+    private List<ExchangeRank> rankExchanges(
+            Map<String, MarketDataResponse> mdMap,
+            Map<String, BigDecimal> liqMap,
+            Sides side
+    ) {
+        //get price range
+        List<BigDecimal> prices = mdMap.values().stream()
+                .map(md -> (side == Sides.BUY) ? md.ASK_PRICE() : md.BID_PRICE())
+                .filter(p -> p.compareTo(BigDecimal.ZERO) > 0)
+                .toList();
+
+        if (prices.isEmpty()) {
+            return List.of();
+        }
+
+        logger.info("Liquidity Map: {}", liqMap);
+
+        List<ExchangeRank> ranks = new ArrayList<>();
+
+        for (String id : mdMap.keySet()) {
+            MarketDataResponse md = mdMap.get(id);
+            BigDecimal liq = liqMap.getOrDefault(id, BigDecimal.ZERO);
+
+            ranks.add(new ExchangeRank(id, md, liq, liq));
+        }
+
+        ranks.sort((a, b) -> b.score.compareTo(a.score));
+        return ranks;
+    }
+
+
+    private BigDecimal computeLiquidity(List<OrderBookEntry> book, Sides side) {
+        logger.info("Computing liquidity for side {}: {}", side, book);
+        if (book == null || book.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+
+        Stream<OrderBookEntry> bookEntryStream = book.stream();
+        if (side == Sides.BUY)
+            bookEntryStream = bookEntryStream.sorted(Comparator.comparing(OrderBookEntry::price)); //cheapest sellers
+        else
+            bookEntryStream = bookEntryStream.sorted(Comparator.comparing(OrderBookEntry::price).reversed()); //highest buyers
+
+        return bookEntryStream
+                .limit(6)
+                .map(OrderBookEntry::quantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    //check for parentStatus
+    private String determineParentStatus(List<String> splitStatuses) {
+        boolean allFilled = splitStatuses.stream().allMatch(status -> status.equals("FILLED"));
+        if (allFilled) {
+            return "FILLED";
+        }
+        boolean anyOpen = splitStatuses.stream().anyMatch(status -> status.equals("PARTIALLY_FILLED"));
+        if (anyOpen) {
+            return "PARTIALLY_FILLED";
+        }
+        boolean allCancelled = splitStatuses.stream().allMatch(status -> status.equals("CANCELLED"));
+        if (allCancelled) {
+            return "CANCELLED";
+        }
+        boolean allOpen = splitStatuses.stream().allMatch(status -> status.equals("OPEN"));
+        if (allOpen) {
+            return "OPEN";
+        }
+        return "NEW";
+    }
+
+    //splitting of the orders across exchanges
+    private List<OrderSplit> buildSplits(
+            List<ExchangeRank> ranked,
+            Sides side,
+            BigDecimal price,
+            BigDecimal totalQuantity
+    ) {
+        List<OrderSplit> splits = new ArrayList<>();
+        BigDecimal totalScore = ranked.stream()
+                .map(r -> r.score)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal allocatedQuantity = BigDecimal.ZERO;
+
+        logger.info("Score breakdown per exchange: {}", ranked);
+
+        BigDecimal combinedLimit = ranked.stream()
+                .map(r -> (side == Sides.BUY ? r.md.BUY_LIMIT() : r.md.SELL_LIMIT()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (combinedLimit.compareTo(totalQuantity) < 0) {
+            throw new BadRequestException("Quantity exceeds all exchange limits");
+        }
+
+        logger.info("Total score: {}, Total quantity: {}", totalScore, totalQuantity);
+
+
+        for (ExchangeRank rank : ranked) {
+
+            BigDecimal splitPart;
+            //check if total is 0, split equally
+            if (totalScore.compareTo(BigDecimal.ZERO) == 0) {
+                splitPart = totalQuantity.divide(BigDecimal.valueOf(ranked.size()), 6, RoundingMode.HALF_UP);
+            } else {
+                splitPart = totalQuantity.multiply(rank.score).divide(totalScore, 6, RoundingMode.HALF_UP);
+            }
+            splitPart = splitPart.setScale(0, RoundingMode.HALF_UP);
+
+            BigDecimal limit = (side == Sides.BUY) ? rank.md.BUY_LIMIT() : rank.md.SELL_LIMIT();
+
+            splitPart = splitPart.min(limit);
+
+            if (splitPart.compareTo(BigDecimal.ZERO) > 0) {
+                OrderSplit s = new OrderSplit();
+                s.setExchangeId(UUID.fromString(rank.id));
+                s.setPrice(price);
+                s.setQuantity(splitPart);
+                s.setRatio(splitPart.divide(totalQuantity, 2, RoundingMode.HALF_UP));
+                s.setStatus("NEW");
+
+                splits.add(s);
+                allocatedQuantity = allocatedQuantity.add(splitPart);
+            }
+        }
+
+        //fix rounding leftovers
+        BigDecimal remainder = totalQuantity.subtract(allocatedQuantity);
+        if (remainder.compareTo(BigDecimal.ZERO) > 0 && !splits.isEmpty()) {
+            splits.getFirst().setQuantity(
+                    splits.getFirst().getQuantity().add(remainder)
+            );
+        }
+
+        logger.info("Order splits created: {}", splits);
+
+        return splits;
+    }
+
 }
