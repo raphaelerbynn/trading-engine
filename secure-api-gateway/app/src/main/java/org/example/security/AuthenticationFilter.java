@@ -2,12 +2,14 @@ package org.example.security;
 
 import org.example.dtos.ApiResponse;
 import org.example.enums.Status;
+import org.example.exceptions.InvalidTokenException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +30,9 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private RedisTemplate redisTemplate;
+
     public AuthenticationFilter() {
         super(Config.class);
     }
@@ -46,6 +51,11 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
 
             try {
                 var user = jwtService.getJwtUser(token);
+
+                Object cachedToken = redisTemplate.opsForValue().get(token);
+                if (cachedToken != null){
+                    throw new InvalidTokenException("Token is no longer acceptable");
+                }
 
                 if (!jwtService.isTokenValid(token, user.getEmail())) {
                     return onError(exchange, "Invalid or expired token", HttpStatus.UNAUTHORIZED);
