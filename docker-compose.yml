@@ -1,8 +1,30 @@
 services:
-  market-data-service:
-    build: market-data-service
+  secure-api-gateway:
+    build: secure-api-gateway
     ports:
       - '8080:8080'
+    environment:
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - JWT_EXPIRATION_TIME=${JWT_EXPIRATION_TIME}
+      - JWT_SIGNATURE_ALGORITHM=${JWT_SIGNATURE_ALGORITHM}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - USERS_ENDPOINT=${USERS_ENDPOINT}
+
+  user-service:
+    build: user-service
+    environment:
+      - DATASOURCE_URL=jdbc:postgresql://db:5432/${US_DBNAME}
+      - DATABASE_USERNAME=${US_DBUSER}
+      - DATABASE_PASSWORD=${US_DBPASS}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  market-data-service:
+    build: market-data-service
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - DATASOURCE_URL=jdbc:postgresql://db:5432/${MDS_DBNAME}?user=${MDS_DBUSER}&password=${MDS_DBPASS}
@@ -16,8 +38,6 @@ services:
 
   order-processing-service:
     build: order-processing-service
-    ports:
-      - '8081:8080'
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - DATASOURCE_URL=jdbc:postgresql://db:5432/${OPS_DBNAME}
@@ -42,7 +62,7 @@ services:
       - ./docker/db:/docker-entrypoint-initdb.d
     environment:
       - POSTGRES_PASSWORD=${DB_POSTGRES_PASSWORD}
-      - DATABASES=${MDS_DBNAME},${MDS_DBUSER},${MDS_DBPASS}:${OPS_DBNAME},${OPS_DBUSER},${OPS_DBPASS}
+      - DATABASES=${MDS_DBNAME},${MDS_DBUSER},${MDS_DBPASS}:${OPS_DBNAME},${OPS_DBUSER},${OPS_DBPASS}:${US_DBNAME},${US_DBUSER},${US_DBPASS}
     healthcheck:
       test: ['CMD', 'pg_isready']
       interval: 10s

@@ -66,7 +66,7 @@ public class OrderModificationRepository {
     }
 
     public void updateOrderSplit(OrderSplit orderSplit) {
-        String sql = "UPDATE order_management.order_split SET price = ?, quantity = ?, updated_at = NOW() WHERE exchange_order_id = ?";
-        jdbcTemplate.update(sql, orderSplit.getPrice(), orderSplit.getQuantity(), orderSplit.getOrderId());
+        String sql = "UPDATE order_management.order_splits SET price = ?, quantity = ?, updated_at = NOW() WHERE exchange_order_id = ?";
+        jdbcTemplate.update(sql, orderSplit.getPrice(), orderSplit.getQuantity(), orderSplit.getOrderId().toString());
     }
 }
