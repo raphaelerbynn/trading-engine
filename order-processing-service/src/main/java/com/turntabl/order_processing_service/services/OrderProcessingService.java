@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import com.turntabl.order_processing_service.dtos.*;
 import com.turntabl.order_processing_service.exceptions.ExternalServiceException;
+import com.turntabl.order_processing_service.utils.Helpers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,12 +38,26 @@ public class OrderProcessingService {
     @Autowired
     ExchangeService exchangeService;
 
+
     private record ExchangeRank(
             String id,
             MarketDataResponse md,
             BigDecimal liquidity,
             BigDecimal score
     ) {}
+
+    @Autowired
+    ExchangeOrderIdPublisher exchangeOrderIdPublisher;
+
+
+    @Transactional
+    public ApiResponse<List<CreateOrderResponse>> getOrders() {
+
+        //fetch orders from database
+        List<CreateOrderResponse> orders = orderProcessingRepository.getAllOrders();
+
+        return new ApiResponse<>("Order fetched successfully", orders);
+    }
 
     @Transactional
     public ApiResponse<CreateOrderResponse> placeOrder(UUID portfolioId, CreateOrderRequest createOrderRequest) {
@@ -169,6 +184,8 @@ public class OrderProcessingService {
 
          //get split statuses
         List<String> splitStatuses = new ArrayList<>();
+        BigDecimal totalCumulativeQty = BigDecimal.ZERO;
+        BigDecimal totalCumulativePrice = BigDecimal.ZERO;
 
         //execute each split
         for (OrderSplit split : splits) {
@@ -190,6 +207,12 @@ public class OrderProcessingService {
             split.setCumulativeQuantity(exchangeResponse.cumulativeQuantity());
             split.setStatus(exchangeResponse.status());
             split.setExchangeOrderId(exchangeResponse.exchangeOrderId());
+
+            totalCumulativePrice = totalCumulativePrice.add(exchangeResponse.cumulativePrice());
+            totalCumulativeQty = totalCumulativeQty.add(exchangeResponse.cumulativeQuantity());
+
+            exchangeOrderIdPublisher.orderIdPublisher(exchangeResponse.exchangeOrderId());
+
 
             //trach status
             splitStatuses.add(split.getStatus());
@@ -213,8 +236,11 @@ public class OrderProcessingService {
                 order.getType(),
                 order.getQuantity(),
                 order.getPrice(),
-                determineParentStatus(splitStatuses),
-                insertedOrder.getCreatedAt()
+                totalCumulativeQty,
+                totalCumulativePrice,
+                Helpers.determineParentStatus(splitStatuses),
+                insertedOrder.getCreatedAt(),
+                splits
         );
 
         return new ApiResponse<>("Order placed successfully", response);
@@ -269,26 +295,6 @@ public class OrderProcessingService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    //check for parentStatus
-    private String determineParentStatus(List<String> splitStatuses) {
-        boolean allFilled = splitStatuses.stream().allMatch(status -> status.equals("FILLED"));
-        if (allFilled) {
-            return "FILLED";
-        }
-        boolean anyOpen = splitStatuses.stream().anyMatch(status -> status.equals("PARTIALLY_FILLED"));
-        if (anyOpen) {
-            return "PARTIALLY_FILLED";
-        }
-        boolean allCancelled = splitStatuses.stream().allMatch(status -> status.equals("CANCELLED"));
-        if (allCancelled) {
-            return "CANCELLED";
-        }
-        boolean allOpen = splitStatuses.stream().allMatch(status -> status.equals("OPEN"));
-        if (allOpen) {
-            return "OPEN";
-        }
-        return "NEW";
-    }
 
     //splitting of the orders across exchanges
     private List<OrderSplit> buildSplits(
@@ -355,6 +361,131 @@ public class OrderProcessingService {
         logger.info("Order splits created: {}", splits);
 
         return splits;
+    }
+
+    //function to get order executions and update database with status
+    public void computeAndUpdateOrderStatus(OrderbookListenerResponse orderUpdate) {
+        if (orderUpdate.cumulativeQuantity().equals(BigDecimal.ZERO)) {
+            logger.info("No executions in the order update: {}", orderUpdate);
+            return;
+        }
+        //check if that execution is saved
+        ExecutionResponse executionResponse = orderProcessingRepository.getExecutionByOrderIdAndTimestamp(
+                orderUpdate.exchangeOrderId(),
+                orderUpdate.timestamp()
+        );
+        if (executionResponse != null) {
+            logger.info("Execution already processed: {}", executionResponse);
+            return;
+        }
+
+        //save execution to database
+        orderProcessingRepository.insertExecution(
+                new ExecutionFromExchange(
+                        orderUpdate.timestamp(),
+                        orderUpdate.cumulativePrice(),
+                        orderUpdate.cumulativeQuantity()
+                ),
+                orderUpdate.exchangeOrderId()
+        );
+
+        //fetch split orders and calculate cumulatives
+            //get split by exchange order id
+        OrderSplit split = orderProcessingRepository.findOrderSplitByExchangeOrderId(orderUpdate.exchangeOrderId());
+        if (split == null) {
+            logger.error("Order split not found for exchange order id: {}", orderUpdate.exchangeOrderId());
+            return;
+        }
+            //get executions for the exchange order id saved
+        List<ExecutionResponse> executions = orderProcessingRepository.getExecutionsByExchangeOrderId(
+                orderUpdate.exchangeOrderId()
+        );
+        logger.info("Executions fetched for exchange order id {}: {}", orderUpdate.exchangeOrderId(), executions);
+            //sum execution quantities and prices
+        BigDecimal cumulativeQty = executions.stream()
+                .map(ExecutionResponse::quantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cumulativePrice = executions.stream()
+                .map(ExecutionResponse::price)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        //update split order status and cumulatives
+        split.setCumulativeQuantity(cumulativeQty);
+        split.setCumulativePrice(cumulativePrice);
+        if (cumulativeQty.compareTo(split.getQuantity()) >= 0) {
+            split.setStatus("FILLED");
+        } else {
+            split.setStatus("PARTIALLY_FILLED");
+        }
+        orderProcessingRepository.updateOrderSplit(split);
+    }
+
+    //function to refresh orders when service restarts
+    public void refreshOrdersOnStartup() {
+        logger.info("Running startup order sync...");
+
+        List<OrderSplit> orders = orderProcessingRepository.getAllOrderSplits();
+        logger.info("Order size to refresh: {}", orders.size());
+
+        orders.forEach(order -> {
+            if (order.getStatus().equals("FILLED") ||
+                    order.getStatus().equals("CANCELLED") ||
+                    order.getStatus().equals("FAILED")) {
+                return;
+            }
+
+            int retries = 5;
+            int delay = 3000;
+
+            for (int i = 1; i <= retries; i++) {
+                try {
+                    logger.info("Fetching order details from exchange id {} for order {}", order.getExchangeId(), order.getOrderId());
+                    MallonExchangeClient client;
+                    if (order.getExchangeId() == null) {
+                        client = new MallonExchangeClient("https://exchange.matraining.com", this.apiKey);
+                    } else {
+                        ExchangeResponse exchange = exchangeService.findExchangeById(order.getExchangeId().toString());
+                        client = new MallonExchangeClient(exchange.url(), this.apiKey);
+                    }
+
+                    ExchangeOrderDetailsResponse details = client.getOrderDetails(order.getExchangeOrderId());
+                    logger.info("Order details fetched from exchange: {}", details);
+
+                    //update local order
+                    order.setCumulativeQuantity(details.cumulativeQuantity());
+                    order.setCumulativePrice(
+                            details.cumulativePrice() == null ? BigDecimal.ZERO : details.cumulativePrice()
+                    );
+
+                    if (details.cumulativeQuantity().compareTo(order.getQuantity()) >= 0) {
+                        order.setStatus("FILLED");
+                    } else if (details.cumulativeQuantity().compareTo(BigDecimal.ZERO) > 0) {
+                        order.setStatus("PARTIALLY_FILLED");
+                    } else {
+                        order.setStatus("OPEN");
+                    }
+
+                    orderProcessingRepository.updateOrderSplit(order);
+                    logger.info("Successfully refreshed order {}", order.getOrderId());
+                    break;
+
+                } catch (RuntimeException e) {
+                    logger.warn("Attempt {}/{} failed for order {}: {}",
+                            i, retries, order.getOrderId(), e.getMessage());
+
+                    if (i == retries) {
+                        logger.error("Giving up on order {} after {} attempts", order.getOrderId(), retries);
+                        break;
+                    }
+
+                    try {
+                        Thread.sleep(delay);
+                    } catch (InterruptedException ignored) {}
+                }
+            }
+        });
+
+        logger.info("Startup order sync completed.");
     }
 
 }

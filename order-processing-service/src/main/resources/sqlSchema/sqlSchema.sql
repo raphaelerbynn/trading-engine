@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS order_management.order_splits (
 
 CREATE TABLE IF NOT EXISTS order_management.order_executions (
     execution_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    order_split_id UUID NOT NULL REFERENCES order_management.order_splits(order_split_id),
+    order_split_id UUID REFERENCES order_management.order_splits(order_split_id),
     exchange_order_id VARCHAR(100),
     quantity NUMERIC(18,6) NOT NULL,
     price NUMERIC(18,6) NOT NULL,
