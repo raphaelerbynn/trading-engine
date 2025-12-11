@@ -35,18 +35,25 @@ public class ExchangeService {
     }
 
     public ExchangeResponse findExchangeById(String exchangeId) {
-        ParameterizedTypeReference<ApiResponse<ExchangeResponse>> responseType = new ParameterizedTypeReference<ApiResponse<ExchangeResponse>>() {
+        ParameterizedTypeReference<ApiResponse<List<ExchangeResponse>>> responseType = new ParameterizedTypeReference<ApiResponse<List<ExchangeResponse>>>() {
         };
-
-        String url = internalEndpointUrl + "/exchanges/" + exchangeId;
-        ResponseEntity<ApiResponse<ExchangeResponse>> responseEntity = restTemplate.exchange(url, HttpMethod.GET,
+        System.out.println("Fetching exchange with ID: " + exchangeId);
+        String url = internalEndpointUrl + "/exchanges";
+        System.out.println("Constructed URL: " + url);
+        ResponseEntity<ApiResponse<List<ExchangeResponse>>> responseEntity = restTemplate.exchange(url, HttpMethod.GET,
                 null,
                 responseType);
+        System.out.println("Received response with status code: " + responseEntity.getStatusCode());
         if (responseEntity.getStatusCode().is4xxClientError() || responseEntity.getStatusCode().is5xxServerError()
-                || responseEntity.getStatusCode().is3xxRedirection())
+                || responseEntity.getStatusCode().is3xxRedirection()) {
             throw new EntityNotFoundException(responseEntity.getBody().message());
+        }
 
-        return responseEntity.getBody().data();
+        //get the first exchange that matches the ID
+        return responseEntity.getBody().data().stream()
+                .filter(exchange -> exchange.id().equals(exchangeId))
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Exchange with ID " + exchangeId + " not found"));
     }
 
     public List<ExchangeUrlResponse> getAllExchangesLink() {

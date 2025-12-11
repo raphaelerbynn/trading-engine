@@ -207,6 +207,18 @@ public class MallonExchangeClient {
         }
     }
 
-
+    //fetch details of an existing order
+    public ExchangeOrderDetailsResponse getOrderDetails(String exchangeOrderId) {
+        try {
+            return client.get()
+                    .uri("/{key}/order/{orderId}", apiKey, exchangeOrderId)
+                    .retrieve()
+                    .bodyToMono(ExchangeOrderDetailsResponse.class)
+                    .block();
+        } catch (WebClientException e) {
+            logger.warn("Error fetching order details for {}: {}", exchangeOrderId, e.getMessage());
+            return null;
+        }
+    }
 
 }

@@ -1,11 +1,13 @@
 package com.turntabl.order_processing_service.repositories;
 
+import com.turntabl.order_processing_service.dtos.CreateOrderResponse;
 import com.turntabl.order_processing_service.dtos.ExecutionFromExchange;
 import com.turntabl.order_processing_service.dtos.ExecutionResponse;
 import com.turntabl.order_processing_service.entities.Order;
 import com.turntabl.order_processing_service.entities.OrderSplit;
 import com.turntabl.order_processing_service.enums.OrderType;
 import com.turntabl.order_processing_service.enums.Sides;
+import com.turntabl.order_processing_service.utils.Helpers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -226,6 +228,82 @@ public class OrderProcessingRepository {
                 split.getCumulativeQuantity(),
                 split.getCumulativePrice(),
                 split.getOrderSplitId()
+        );
+    }
+
+    public List<OrderSplit> getSplitsForOrder(UUID orderId) {
+        String sql = """
+            SELECT order_split_id, order_id, exchange_id, ratio, quantity, price, status, exchange_order_id, cumulative_quantity, cumulative_price, created_at, updated_at
+            FROM order_management.order_splits
+            WHERE order_id = ?
+        """;
+
+        return jdbcTemplate.query(
+                sql,
+                orderSplitRowMapper,
+                orderId
+        );
+
+    }
+
+    public List<CreateOrderResponse> getAllOrders() {
+
+        String sql = """
+        SELECT
+            o.order_id,
+            o.portfolio_id,
+            o.symbol,
+            o.side,
+            o.type,
+            SUM(os.quantity) AS quantity,
+            AVG(os.price) AS price,
+            SUM(os.cumulative_quantity) AS cumulative_quantity,
+            SUM(os.cumulative_price) AS cumulative_price,
+            o.created_at
+        FROM order_management.orders o
+        JOIN order_management.order_splits os ON o.order_id = os.order_id
+        GROUP BY
+            o.order_id, o.portfolio_id, o.symbol, o.side, o.type, o.created_at
+        ORDER BY
+            o.created_at DESC
+    """;
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+
+            UUID orderId = UUID.fromString(rs.getString("order_id"));
+
+            List<OrderSplit> splits = getSplitsForOrder(orderId);
+            List<String> getStatuses = splits.stream()
+                    .map(OrderSplit::getStatus)
+                    .toList();
+
+            return new CreateOrderResponse(
+                    orderId,
+                    UUID.fromString(rs.getString("portfolio_id")),
+                    rs.getString("symbol"),
+                    Sides.valueOf(rs.getString("side")),
+                    OrderType.valueOf(rs.getString("type")),
+                    rs.getBigDecimal("quantity"),
+                    rs.getBigDecimal("price"),
+                    rs.getBigDecimal("cumulative_quantity"),
+                    rs.getBigDecimal("cumulative_price"),
+                    Helpers.determineParentStatus(getStatuses),
+                    rs.getTimestamp("created_at").toInstant(),
+                    splits
+            );
+        });
+    }
+
+
+    public List<OrderSplit> getAllOrderSplits() {
+        String sql = """
+            SELECT order_split_id, order_id, exchange_id, ratio, quantity, price, status, exchange_order_id, cumulative_quantity, cumulative_price, created_at, updated_at
+            FROM order_management.order_splits
+        """;
+
+        return jdbcTemplate.query(
+                sql,
+                orderSplitRowMapper
         );
     }
 }
