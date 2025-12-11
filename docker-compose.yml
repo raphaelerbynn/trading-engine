@@ -24,8 +24,6 @@ services:
 
   market-data-service:
     build: market-data-service
-    ports:
-      - '8080:8080'
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - DATASOURCE_URL=jdbc:postgresql://db:5432/${MDS_DBNAME}?user=${MDS_DBUSER}&password=${MDS_DBPASS}
@@ -39,14 +37,13 @@ services:
 
   order-processing-service:
     build: order-processing-service
-    ports:
-      - '8081:8080'
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - DATASOURCE_URL=jdbc:postgresql://db:5432/${OPS_DBNAME}
       - DATABASE_USERNAME=${OPS_DBUSER}
       - DATABASE_PASSWORD=${OPS_DBPASS}
       - REDIS_HOST=redis
+      - EXCHANGE_PRIVATE_KEY=${EXCHANGE_PRIVATE_KEY}
       - MARKETS_ENDPOINT=${MARKETS_ENDPOINT}
     depends_on:
       db:
